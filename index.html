@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
+<meta name="referrer" content="no-referrer">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>AJET Destinasyon Bazlı Vize & Pasaport Kontrol Rehberi (Offline)</title>
@@ -2669,7 +2670,7 @@ const LANG={
 const CTRY={'Almanya':'Almanca','Arnavutluk':'Arnavutça','Avusturya':'Almanca','Belçika':'Felemenkçe,Fransızca','Bosna Hersek':'Boşnakça,Sırpça,Hırvatça','Bulgaristan':'Bulgarca','Çekya':'Çekçe','Danimarka':'Danca','Fransa':'Fransızca','Hırvatistan':'Hırvatça','Hollanda':'Felemenkçe','İngiltere':'İngilizce','İrlanda':'İngilizce','İspanya':'İspanyolca','İsveç':'İsveççe','İsviçre':'Almanca,Fransızca,İtalyanca','İtalya':'İtalyanca','Karadağ':'Karadağca','Kosova':'Arnavutça,Sırpça','Kuzey Makedonya':'Makedonca,Arnavutça','Macaristan':'Macarca','Moldova':'Romence','Norveç':'Norveççe','Polonya':'Lehçe','Portekiz':'Portekizce','Romanya':'Romence','Sırbistan':'Sırpça','Slovakya':'Slovakça','Slovenya':'Slovence','Yunanistan':'Yunanca'};
 function questions(){pop('💬 Yolcu soruları',`<label>Ülke<select id="qC">${Object.keys(CTRY).sort((a,b)=>a.localeCompare(b,'tr')).map(c=>`<option>${c}</option>`).join('')}</select></label><label>Dil<select id="qD"></select></label><div id="qL"></div>`);
  const draw=()=>{const [code,...Q]=LANG[$x('qD').value].split('|');$x('qL').innerHTML=Q.map((q,i)=>`<div class="xq"><small>${QTR[i]}</small><div lang="${code}">${q}</div><button class="btn" data-i="${i}">🔊</button></div>`).join('');
-  $x('qL').onclick=e=>{const b=e.target.closest('button'),S=window.speechSynthesis;if(!b||!S)return;const V=S.getVoices(),v=V.find(v=>v.lang.slice(0,2)===code.slice(0,2));if(V.length&&!v){alert('Bu cihazda bu dilin sesi yüklü değil. Soruyu yolcuya ekrandan gösterin.');return}S.cancel();const u=new SpeechSynthesisUtterance(Q[b.dataset.i]);u.lang=code;if(v)u.voice=v;S.speak(u)}};
+  $x('qL').onclick=e=>{const b=e.target.closest('button'),S=window.speechSynthesis;if(!b)return;const a=window.qAudio||(window.qAudio=new Audio());a.src='https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl='+({nb:'no'}[code.slice(0,2)]||code.slice(0,2))+'&q='+encodeURIComponent(Q[b.dataset.i]);a.play().catch(()=>{if(window.AndroidTTS){window.AndroidTTS.speak(Q[b.dataset.i],code);return}if(!S)return;const V=S.getVoices(),v=V.find(v=>v.lang.slice(0,2)===code.slice(0,2));if(V.length&&!v){alert('Bu cihazda bu dilin sesi yüklü değil. Soruyu yolcuya ekrandan gösterin.');return}S.cancel();const u=new SpeechSynthesisUtterance(Q[b.dataset.i]);u.lang=code;if(v)u.voice=v;S.speak(u)})}};
  const langs=()=>{$x('qD').innerHTML=CTRY[$x('qC').value].split(',').map(l=>`<option>${l}</option>`).join('');draw()};
  $x('qC').onchange=langs;$x('qD').onchange=draw;langs()}
 /* sürükle bırak */
