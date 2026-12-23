@@ -4,7 +4,7 @@
 <meta name="referrer" content="no-referrer">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>AJET Destinasyon Bazlı Vize & Pasaport Kontrol Rehberi (Offline)</title>
+<title>Destinasyon Bazlı Vize & Pasaport Kontrol Rehberi (Offline)</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -891,6 +891,15 @@ table {
   }
 }
 
+#statsStrip{grid-template-columns:repeat(2,minmax(0,1fr))}
+#mBar{display:none}
+@media (max-width:700px){
+.header-actions{flex-wrap:wrap;overflow:visible}
+.xbar .btn:not(:nth-child(3)){display:none}
+#mBar{display:flex;gap:.4rem;position:fixed;left:0;right:0;bottom:0;z-index:90;padding:.5rem .5rem calc(.5rem + env(safe-area-inset-bottom,0px));background:var(--surface-2);border-top:1px solid var(--border)}
+#mBar .btn{flex:1;min-height:48px}
+body{padding-bottom:calc(4.5rem + env(safe-area-inset-bottom,0px))}
+}
 </style>
 </head>
 <body>
@@ -898,7 +907,7 @@ table {
 <header>
   <div class="header-inner">
     <div class="brand">
-      <h1>✈️ AJET Vize & Pasaport Kontrol Rehberi</h1>
+      <h1>✈️ Vize & Pasaport Kontrol Rehberi</h1>
       <p id="lastUpdatedLabel">Supabase tablolarından yükleniyor (destinasyonlar, kurallar, alertler_with_badge, linkler) • 5 sn canlı senkronizasyon</p>
     </div>
     <div class="header-actions">
@@ -1505,6 +1514,8 @@ function mapRowsToAppData(destRows, ruleRows, alertRows, linkRows) {
     added_by_role: l.added_by_role || ''
   })).filter(l => l.name || l.url);
 
+  const rank = r => ({ 'yüksek': 0, 'orta': 1 }[normalizeRiskRate(r && r.risk_rate)] ?? 2);
+  destinations.forEach(d => d.rules.sort((a, b) => rank(a) - rank(b)));
   return { destinations, alerts, links };
 }
 
@@ -1551,12 +1562,10 @@ function renderStats() {
   const total = APP_DATA.destinations.length;
   const counts = {};
   APP_DATA.destinations.forEach(d => counts[d.region] = (counts[d.region] || 0) + 1);
-  const stamps = APP_DATA.alerts.policeStamps.map(s => typeof s === 'object' ? s.about : s).join(' / ');
+  const stamps = APP_DATA.alerts.policeStamps.map(x => stampParts(x)).filter(p => p.ay === nowMonth()).map(p => p.text).join(' / ');
   document.getElementById('statsStrip').innerHTML = `
     <div class="stat-card"><div class="stat-label">Toplam Destinasyon</div><div class="stat-value">${total}</div></div>
-    <div class="stat-card"><div class="stat-label">Schengen / Balkan / O.Doğu / Diğer</div><div class="stat-value" style="font-size:1.1rem;">${counts['SCHENGEN']||0} / ${counts['BALKANLAR']||0} / ${counts['ORTA DOĞU']||0} / ${counts['DİĞER']||0}</div></div>
-    <div class="stat-card"><div class="stat-label">Güncel Polis Kaşeleri</div><div class="stat-value" style="color:var(--danger);">${escapeHtml(stamps || '-')}</div></div>
-    <div class="stat-card"><div class="stat-label">Resmi Kontrol Linki</div><div class="stat-value">${APP_DATA.links.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Güncel Polis Kaşesi • ${monthName(nowMonth())}</div><div class="stat-value" style="color:var(--danger);">${escapeHtml(stamps || 'Bu ay için kayıt yok')}</div></div>
   `;
 }
 
@@ -1651,7 +1660,7 @@ function renderAlerts() {
             const encAbout = encodeURIComponent(about);
             return `<div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:0.45rem 0.65rem;">
               <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
-                <span class="stamp-badge">${escapeHtml(about)}</span>
+                <span class="cat-chip">${monthName(stampParts(about).ay)}</span><span class="stamp-badge">${escapeHtml(stampParts(about).text)}</span>
                 ${showNew ? '<span class="badge-new-pill">Yeni</span>' : ''}
               </div>
               ${admin ? `<span class="admin-mini-actions">
@@ -1707,8 +1716,9 @@ function cancelAlertEdit() {
 async function saveAlertItem() {
   if (!isAdminLoggedIn()) { openAdminModal(); return; }
   const cat = (document.getElementById('alertCatSelect')?.value || 'GENEL').trim().toUpperCase();
-  const about = (document.getElementById('alertAboutInput')?.value || '').trim();
+  let about = (document.getElementById('alertAboutInput')?.value || '').trim();
   if (!about) return;
+  if (cat === 'POLIS_KASESI') about = `[${document.getElementById('alertMonth').value || nowMonth()}] ${stampParts(about).text}`;
   const st = document.getElementById('alertCrudStatus');
   if (st) st.textContent = 'Kaydediliyor...';
   isSyncingToSupabase = true;
@@ -2617,7 +2627,8 @@ const $x=id=>document.getElementById(id);
 /* pasaport */
 function passportTool(){const n=new Date(),now=new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,16);
  const m=(String(currentModalDest&&$x('modalBackdrop').classList.contains('open')?currentModalDest.passport:'').match(/(\d+)\s*ay/i)||[])[1];
- pop('🛂 Pasaport süresi hesapla',`<label>Uçuş tarihi ve saati<input type="datetime-local" id="pF" value="${now}"></label><label>Pasaport bitiş tarihi<input type="date" id="pE"></label><label>Uçuştan sonra gereken geçerlilik (ay)<input type="number" id="pM" min="0" max="24" value="${m??6}"></label><small>Kural dönüş veya çıkış tarihine göre isteniyorsa o tarihi girin.</small><button class="btn" id="pB">Hesapla</button><div id="pR"></div>`);
+ pop('🛂 Pasaport süresi hesapla',`<label>Uçuş tarihi ve saati<input type="datetime-local" id="pF" value="${now}"></label><label>Pasaport bitiş tarihi<input type="date" id="pE"></label><label>Uçuştan sonra gereken geçerlilik (ay)<input type="number" id="pM" min="0" max="24" value="${m??6}"></label><small>Kural dönüş veya çıkış tarihine göre isteniyorsa o tarihi girin.</small><button class="btn" id="pB">Hesapla</button><div id="pR"></div>${scanHtml}`);
+ bindScan();
  $x('pB').onclick=()=>{const f=$x('pF').value,e=$x('pE').value,R=$x('pR');if(!f||!e||$x('pM').value===''){R.textContent='Tarihleri ve ayı girin.';return}
   const [y,mo,d]=f.slice(0,10).split('-').map(Number),k=mo-1+Number($x('pM').value),last=new Date(Date.UTC(y,k+1,0)).getUTCDate(),diff=Math.round((Date.parse(e)-Date.UTC(y,k,Math.min(d,last)))/864e5);
   R.className=diff>=0?'xok':'xno';R.textContent=diff>=0?`UYGUN • ${diff} GÜN FAZLA`:`UYGUN DEĞİL • ${-diff} GÜN EKSİK`}}
@@ -2627,19 +2638,34 @@ function findSerial(input,list){const c=s=>nz(s).toUpperCase().replace(/(\d)[ .]
  list.forEach(it=>{const s=c(it.about);let found=0,rest=s.replace(/([A-Z]{0,4})[ ]?(\d{5,})\s*(?:-|–|—|ILE|\/)\s*([A-Z]{0,4})[ ]?(\d{5,})/g,(_,p,a,q,b)=>{found++;let x=BigInt(a),y=BigInt(b);if(x>y)[x,y]=[y,x];if(same(p)&&n>=x&&n<=y)hits.push(it.about);return' '});
   for(const m of rest.matchAll(/([A-Z]{0,4})[ ]?(\d{5,})/g)){found++;if(same(m[1])&&n===BigInt(m[2]))hits.push(it.about)}if(!found)unread.push(it.about)});
  return{hits:[...new Set(hits)],unread}}
-function serialTool(){const L=APP_DATA.alerts.stolenSerials;pop('🔎 Çalıntı Schengen vize seri no',`<label>Vize numarası<input id="sN" autocomplete="off"></label><button class="btn" id="sB">Ara</button><div id="sR"></div>`);
+function serialTool(){const L=APP_DATA.alerts.stolenSerials;pop('🔎 Çalıntı Schengen vize seri no',`<label>Vize numarası<input id="sN" autocomplete="off"></label><button class="btn" id="sB">Ara</button><div id="sR"></div>${scanHtml}`);
+ bindScan();
  const go=()=>{const r=findSerial($x('sN').value,L),R=$x('sR');R.className='';if(!r){R.textContent='Numarayı harf + rakam olarak girin.';return}
   if(!L.length){R.className='xno';R.textContent='Liste boş veya yüklenemedi. Kontrol YAPILAMADI.';return}
   R.className=r.hits.length?'xno':'';
   R.innerHTML=(r.hits.length?'⛔ ÇALINTI LİSTESİNDE<br>'+r.hits.map(escapeHtml).join('<br>'):`Eşleşme bulunmadı (${L.length} kayıt tarandı).`)+(r.unread.length?`<p>⚠️ Okunamayan kayıtlar, elle kontrol edin:<br>${r.unread.map(escapeHtml).join('<br>')}</p>`:'')};
  $x('sB').onclick=go;$x('sN').onkeydown=e=>{if(e.key==='Enter')go()}}
 /* görsel kütüphane */
+const FB='fake_ppt';
 function library(){const all=APP_DATA.destinations.flatMap(d=>d.rules.filter(isImg).map(r=>({d,r,t:nz([r.title,r.note,d.iata,d.countryCity].join(' '))})));
- pop('🖼️ Görsel kütüphane',`<div class="xrow"><select id="lC"><option value="">Tüm görseller</option><option value="sahte|fake">Sahte örnekleri (tümü)</option><option value="damga|stamp">Damga</option><option value="pasaport|passport">Pasaport</option><option value="kase">Kaşe</option></select><input id="lQ" placeholder="Ara"></div><div id="lG" class="xgrid"></div>`);
- const draw=()=>{const c=$x('lC').value,q=nz($x('lQ').value);const fake=/sahte|fake/;
-  const L=all.filter(x=>(!c||(new RegExp(c).test(x.t)&&(c==='sahte|fake'||fake.test(x.t))))&&x.t.includes(q));
-  $x('lG').innerHTML=L.map(x=>`<figure><a href="${escapeHtml(isImg(x.r))}" target="_blank" rel="noopener"><img src="${escapeHtml(isImg(x.r))}" alt=""></a><figcaption>${escapeHtml(x.r.title||'Görsel')}<br><small>${escapeHtml(x.d.iata)} ${escapeHtml(x.r.note||'')}</small></figcaption></figure>`).join('')||'<p>Bu filtrede görsel yok. Başlığında "sahte damga", "sahte pasaport" veya "sahte kaşe" geçen görsel ekleyin.</p>'};
- $x('lC').onchange=$x('lQ').oninput=draw;draw()}
+ const can=canMutateData();
+ pop('🖼️ Görsel kütüphane',`<div class="xrow"><select id="lC"><option value="">Tüm görseller</option><option value="s">Sahte Örnekleri</option></select><input id="lQ" placeholder="Ara"></div>${can?'<div id="lUp" hidden><label>Sahte Örnekleri: resim veya video<input type="file" id="lF" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label><input id="lD" placeholder="Açıklama (isteğe bağlı)"><button class="btn" id="lB">⬆️ Yükle</button><div id="lS"></div></div>':''}<div id="lG" class="xgrid"></div>`);
+ let up=[],err='';
+ const fig=(u,video,cap)=>`<figure>${video?`<video src="${escapeHtml(u)}" controls playsinline preload="metadata" style="width:100%"></video>`:`<a href="${escapeHtml(u)}" target="_blank" rel="noopener"><img src="${escapeHtml(u)}" alt="" style="width:100%"></a>`}<figcaption>${cap}</figcaption></figure>`;
+ const draw=()=>{if(!$x('lG'))return;const c=$x('lC').value,q=nz($x('lQ').value);if($x('lUp'))$x('lUp').hidden=c!=='s';
+  const L=all.filter(x=>(!c||/sahte|fake/.test(x.t))&&x.t.includes(q));
+  const U=up.filter(x=>nz(x.aciklama).includes(q));
+  $x('lG').innerHTML=(U.map(x=>fig(x.url,x.medya_tipi==='video',`${escapeHtml(x.aciklama||'Sahte örneği')}<br><small>${new Date(x.yuklenme_tarihi).toLocaleDateString('tr-TR')}</small>`)).join('')+L.map(x=>fig(isImg(x.r),false,`${escapeHtml(x.r.title||'Görsel')}<br><small>${escapeHtml(x.d.iata)} ${escapeHtml(x.r.note||'')}</small>`)).join('')||'<p>Görsel bulunamadı.</p>')+(err?`<p>⚠️ ${err}</p>`:'')};
+ const load=async()=>{try{if(offlineAt||!navigator.onLine)throw 0;const r=await fetch(`${SUPABASE_URL}/rest/v1/fake_ppt_id?select=*&order=yuklenme_tarihi.desc`,{cache:'no-store',headers:sbHeaders()});if(!r.ok)throw 0;up=await r.json();err=''}catch(_){up=[];err='Yüklenen sahte örnekleri için internet bağlantısı ve tablo erişimi gerekir.'}draw()};
+ if(can)$x('lB').onclick=async()=>{const f=$x('lF').files[0],S=$x('lS'),B=$x('lB');if(!f||!canMutateData())return;
+  if(offlineAt||!navigator.onLine){S.textContent='Çevrimdışıyken yükleme yapılamaz.';return}
+  if(f.size>50*1048576){S.textContent='Dosya 50 MB sınırını aşıyor.';return}
+  B.disabled=true;S.textContent='Yükleniyor...';
+  try{const path=Date.now()+'_'+f.name.replace(/[^\w.]+/g,'_');
+   let r=await fetch(`${SUPABASE_URL}/storage/v1/object/${FB}/${path}`,{method:'POST',headers:{...sbHeaders(),'Content-Type':f.type},body:f});if(!r.ok)throw new Error(await readSbError(r));
+   r=await fetch(`${SUPABASE_URL}/rest/v1/fake_ppt_id`,{method:'POST',headers:sbHeaders(),body:JSON.stringify({url:`${SUPABASE_URL}/storage/v1/object/public/${FB}/${path}`,medya_tipi:f.type.startsWith('video')?'video':'image',aciklama:$x('lD').value.trim()})});if(!r.ok)throw new Error(await readSbError(r));
+   S.textContent='Yüklendi ✓';$x('lF').value=$x('lD').value='';await load()}catch(e){S.textContent='Yüklenemedi: '+e.message}B.disabled=false};
+ $x('lC').onchange=$x('lQ').oninput=draw;draw();load()}
 /* sorular */
 const QTR=['Nereye gidiyorsunuz?','Seyahat amacınız nedir?','Ne kadar kalacaksınız?','Nerede kalacaksınız?','Dönüş biletiniz var mı?','Yanınızda ne kadar paranız var?','Pasaportunuzu ve vizenizi gösterin.'];
 const LANG={
@@ -2668,11 +2694,12 @@ const LANG={
 'Danca':'da-DK|Hvor skal du hen?|Hvad er formålet med din rejse?|Hvor længe bliver du?|Hvor skal du bo?|Har du en returbillet?|Hvor mange penge har du med?|Må jeg se dit pas og visum?',
 'Norveççe':'nb-NO|Hvor skal du reise?|Hva er formålet med reisen?|Hvor lenge skal du bli?|Hvor skal du bo?|Har du returbillett?|Hvor mye penger har du med deg?|Kan jeg få se passet og visumet ditt?'};
 const CTRY={'Almanya':'Almanca','Arnavutluk':'Arnavutça','Avusturya':'Almanca','Belçika':'Felemenkçe,Fransızca','Bosna Hersek':'Boşnakça,Sırpça,Hırvatça','Bulgaristan':'Bulgarca','Çekya':'Çekçe','Danimarka':'Danca','Fransa':'Fransızca','Hırvatistan':'Hırvatça','Hollanda':'Felemenkçe','İngiltere':'İngilizce','İrlanda':'İngilizce','İspanya':'İspanyolca','İsveç':'İsveççe','İsviçre':'Almanca,Fransızca,İtalyanca','İtalya':'İtalyanca','Karadağ':'Karadağca','Kosova':'Arnavutça,Sırpça','Kuzey Makedonya':'Makedonca,Arnavutça','Macaristan':'Macarca','Moldova':'Romence','Norveç':'Norveççe','Polonya':'Lehçe','Portekiz':'Portekizce','Romanya':'Romence','Sırbistan':'Sırpça','Slovakya':'Slovakça','Slovenya':'Slovence','Yunanistan':'Yunanca'};
-function questions(){pop('💬 Yolcu soruları',`<label>Ülke<select id="qC">${Object.keys(CTRY).sort((a,b)=>a.localeCompare(b,'tr')).map(c=>`<option>${c}</option>`).join('')}</select></label><label>Dil<select id="qD"></select></label><div id="qL"></div>`);
- const draw=()=>{const [code,...Q]=LANG[$x('qD').value].split('|');$x('qL').innerHTML=Q.map((q,i)=>`<div class="xq"><small>${QTR[i]}</small><div lang="${code}">${q}</div><button class="btn" data-i="${i}">🔊</button></div>`).join('');
-  $x('qL').onclick=e=>{const b=e.target.closest('button'),S=window.speechSynthesis;if(!b)return;const a=window.qAudio||(window.qAudio=new Audio());a.src='https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl='+({nb:'no'}[code.slice(0,2)]||code.slice(0,2))+'&q='+encodeURIComponent(Q[b.dataset.i]);a.play().catch(()=>{if(window.AndroidTTS){window.AndroidTTS.speak(Q[b.dataset.i],code);return}if(!S)return;const V=S.getVoices(),v=V.find(v=>v.lang.slice(0,2)===code.slice(0,2));if(V.length&&!v){alert('Bu cihazda bu dilin sesi yüklü değil. Soruyu yolcuya ekrandan gösterin.');return}S.cancel();const u=new SpeechSynthesisUtterance(Q[b.dataset.i]);u.lang=code;if(v)u.voice=v;S.speak(u)})}};
+function questions(){pop('💬 Şüpheli Profil Dil Testi',`${isAdminRole()?'<div class="xrow"><button class="btn" id="dN">+ Dil</button><button class="btn" id="dE">✏️ Dil / soruları düzenle</button><button class="btn" id="dX">🗑️ Dili sil</button></div>':''}<label>Ülke<select id="qC">${Object.keys(CTRY).sort((a,b)=>a.localeCompare(b,'tr')).map(c=>`<option>${c}</option>`).join('')}</select></label><label>Dil<select id="qD"></select></label><div id="qL"></div>`);
+ const draw=()=>{const [code,...Q]=LANG[$x('qD').value].split('|');$x('qL').innerHTML=Q.map((q,i)=>`<div class="xq"><small>${escapeHtml((QT[$x('qD').value]||QTR)[i]||'')}</small><div lang="${escapeHtml(code)}">${escapeHtml(q)}</div><button class="btn" data-i="${i}">🔊</button></div>`).join('');
+  $x('qL').onclick=e=>{const b=e.target.closest('button'),S=window.speechSynthesis;if(!b)return;const a=window.qAudio||(window.qAudio=new Audio());a.src='https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl='+({nb:'no'}[code.slice(0,2)]||code.slice(0,2))+'&q='+encodeURIComponent(Q[b.dataset.i]);a.play().catch(()=>{if(window.AndroidTTS){window.AndroidTTS.speak(Q[b.dataset.i],code);return}if(!S){alert('Bu cihazda desteklenmiyor. Soruyu yolcuya ekrandan gösterin.');return}const V=S.getVoices(),v=V.find(v=>v.lang.slice(0,2)===code.slice(0,2));if(V.length&&!v){alert('Bu cihazda bu dilin sesi yüklü değil. Soruyu yolcuya ekrandan gösterin.');return}S.cancel();const u=new SpeechSynthesisUtterance(Q[b.dataset.i]);u.lang=code;if(v)u.voice=v;S.speak(u)})}};
  const langs=()=>{$x('qD').innerHTML=CTRY[$x('qC').value].split(',').map(l=>`<option>${l}</option>`).join('');draw()};
- $x('qC').onchange=langs;$x('qD').onchange=draw;langs()}
+ $x('qC').onchange=langs;$x('qD').onchange=draw;langs();
+ if(isAdminRole()){$x('dN').onclick=()=>langEditor('');$x('dE').onclick=()=>langEditor($x('qD').value);$x('dX').onclick=()=>{const l=$x('qD').value;if(confirm(l+' silinsin mi?'))saveLang({dil:l,kod:LANG[l].split('|')[0],ulkeler:'',sorular:[],silindi:true})}}}
 /* sürükle bırak */
 async function moveRule(from,to){const d=currentModalDest;if(!isAdminLoggedIn()||isSyncingToSupabase||from===to||to<0||to>=d.rules.length)return;
  if(offlineAt){alert('Çevrimdışıyken sıralama değiştirilemez.');return}
@@ -2685,7 +2712,50 @@ openModal=function(iata){_om(iata);const d=APP_DATA.destinations.find(x=>x.iata=
   const s=document.createElement('span');s.className='xmove';s.innerHTML='⠿ <button>▲</button><button>▼</button>';s.onclick=e=>{e.stopPropagation();if(e.target.tagName==='BUTTON')moveRule(i,i+(e.target.textContent==='▲'?-1:1))};li.prepend(s)});
  mark(ul)};
 /* araç çubuğu */
-(()=>{const b=document.createElement('div');b.className='xbar';[['🕒 Son güncellenenler',function(){recentOnly=!recentOnly;this.classList.toggle('on',recentOnly);if(['ALERT','LINKLER','FAVORILER'].includes(activeTab)){activeTab='TÜMÜ';renderTabs()}renderContent()}],['🛂 Pasaport süresi',passportTool],['🔎 Vize seri no',serialTool],['🖼️ Görsel kütüphane',library],['💬 Yolcu soruları',questions]].forEach(([t,f])=>{const x=document.createElement('button');x.className='btn';x.textContent=t;x.onclick=f;b.append(x)});$x('tabsBar').before(b)})();
+(()=>{const b=document.createElement('div');b.className='xbar';[['🛂 Pasaport süresi',passportTool],['🔎 Vize seri no',serialTool],['🖼️ Görsel kütüphane',library],['💬 Şüpheli Profil Dil Testi',questions]].forEach(([t,f])=>{const x=document.createElement('button');x.className='btn';x.textContent=t;x.onclick=f;b.append(x)});$x('tabsBar').before(b)})();
+
+/* ===== v2.7 ===== */
+let srvMonth='';
+function nowMonth(){const d=new Date();return srvMonth||`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
+function monthName(m){return m?new Date(m+'-15').toLocaleDateString('tr-TR',{month:'long',year:'numeric'}):'Ay atanmamış'}
+function stampParts(x){const t=String(x&&typeof x==='object'?x.about:x),m=t.match(/^\[(\d{4}-\d{2})\]\s*/);return{ay:m?m[1]:'',text:m?t.slice(m[0].length):t}}
+async function syncMonth(){try{const r=await fetch(`${SUPABASE_URL}/rest/v1/rpc/sunucu_ayi`,{method:'POST',headers:sbHeaders(),body:'{}'});if(r.ok){srvMonth=await r.json();renderStats()}}catch(_){}}
+const _ra=renderAlerts;
+renderAlerts=function(){_ra();const i=$x('alertAboutInput');if(!i)return;const p=stampParts(i.value),m=document.createElement('input');i.value=p.text;m.type='month';m.id='alertMonth';m.value=p.ay||nowMonth();
+ const c=$x('alertCatSelect'),t=()=>m.hidden=c.value!=='POLIS_KASESI';c.addEventListener('change',t);t();i.before(m)};
+/* dil testi yönetimi */
+const BASE_L={...LANG},BASE_C={...CTRY},QT={};
+function applyLangs(rows){for(const o of[LANG,CTRY,QT])Object.keys(o).forEach(k=>delete o[k]);Object.assign(LANG,BASE_L);Object.assign(CTRY,BASE_C);
+ const drop=l=>Object.keys(CTRY).forEach(c=>{const a=CTRY[c].split(',').filter(x=>x!==l);a.length?CTRY[c]=a.join(','):delete CTRY[c]});
+ rows.forEach(r=>{drop(r.dil);if(r.silindi){delete LANG[r.dil];return}LANG[r.dil]=[r.kod,...r.sorular.map(q=>q.s)].join('|');QT[r.dil]=r.sorular.map(q=>q.tr);
+  String(r.ulkeler||'').split(',').map(x=>x.trim()).filter(Boolean).forEach(c=>CTRY[c]=CTRY[c]?CTRY[c]+','+r.dil:r.dil)})}
+async function loadLangs(){let rows;try{const r=await fetch(`${SUPABASE_URL}/rest/v1/dil_testi?select=*`,{cache:'no-store',headers:sbHeaders()});if(!r.ok)throw 0;rows=await r.json();localStorage.setItem('dil_testi_v1',JSON.stringify(rows))}catch(_){try{rows=JSON.parse(localStorage.getItem('dil_testi_v1'))}catch(e){}}if(rows)applyLangs(rows)}
+async function saveLang(row){if(!isAdminRole())return;if(offlineAt||!navigator.onLine){alert('Çevrimdışıyken değiştirilemez.');return}
+ try{const r=await fetch(`${SUPABASE_URL}/rest/v1/dil_testi?on_conflict=dil`,{method:'POST',headers:{...sbHeaders(),Prefer:'resolution=merge-duplicates'},body:JSON.stringify(row)});if(!r.ok)throw new Error(await readSbError(r));await loadLangs();questions()}catch(e){alert('Kaydedilemedi: '+e.message)}}
+function langEditor(l){const[code='',...Q]=(LANG[l]||'').split('|'),tr=QT[l]||QTR;
+ pop(l?'✏️ '+escapeHtml(l):'+ Yeni dil',`<label>Dil adı<input id="eN" ${l?'readonly':''}></label><label>Ses kodu (ör. de-DE)<input id="eK"></label><label>Ülkeler (virgülle)<input id="eU"></label><label>Her satır: Türkçesi | Sorulacak cümle<textarea id="eS" rows="9" style="width:100%"></textarea></label><button class="btn" id="eB">💾 Kaydet</button>`);
+ $x('eN').value=l;$x('eK').value=code;$x('eU').value=Object.keys(CTRY).filter(c=>CTRY[c].split(',').includes(l)).join(', ');$x('eS').value=Q.map((q,i)=>`${tr[i]||''} | ${q}`).join('\n');
+ $x('eB').onclick=()=>{const dil=$x('eN').value.trim(),kod=$x('eK').value.trim(),sorular=$x('eS').value.split('\n').map(x=>x.split('|').map(y=>y.trim())).filter(x=>x[0]&&x[1]).map(([tr,s])=>({tr,s}));
+  if(!dil||!kod||!sorular.length||!$x('eU').value.trim()){alert('Tüm alanları doldurun.');return}saveLang({dil,kod,ulkeler:$x('eU').value,sorular,silindi:false})}}
+/* kamera / MRZ */
+const scanHtml='<hr><button class="btn" id="cB">📷 Kamera ile oku</button><label>veya MRZ satırlarını yapıştırın<textarea id="cT" rows="3" style="width:100%;font-family:monospace"></textarea></label><button class="btn" id="cP">MRZ kontrol et</button><div id="cR"></div>';
+function readMrz(text){const R=$x('cR');if(!R)return;const L=String(text).toUpperCase().split(/\n/).map(x=>x.replace(/\s/g,'')).filter(Boolean),a=L[L.length-2],b=L[L.length-1];
+ if(!a||b.length<28||!/^[PV]/.test(a)){R.textContent='MRZ okunamadı: iki alt satırın tamamını girin.';return}
+ const e=b.slice(21,27),sum=[...e].reduce((n,c,i)=>n+Number(c)*[7,3,1][i%3],0)%10;
+ if(!/^\d{6}$/.test(e)||String(sum)!==b[27]){R.textContent='Bitiş tarihi doğrulanamadı, elle kontrol edin.';return}
+ const no=b.slice(0,9).replace(/</g,''),date=`20${e.slice(0,2)}-${e.slice(2,4)}-${e.slice(4)}`,f=findSerial(no,APP_DATA.alerts.stolenSerials),n=APP_DATA.alerts.stolenSerials.length;
+ const chk=!n?'⚠️ Çalıntı listesi yüklenemedi, kontrol YAPILAMADI.':!f?'⚠️ Numara listede otomatik aranamadı, elle kontrol edin.':f.hits.length?'⛔ ÇALINTI LİSTESİNDE':`Listede eşleşme yok${f.unread.length?' (okunamayan kayıtları elle kontrol edin)':''}.`;
+ const vize=a[0]==='V';if(!vize&&$x('pE')){$x('pE').value=date;$x('pB').click()}
+ R.className=f&&f.hits.length?'xno':'';R.innerHTML=`${vize?'Vize':'Pasaport'} no: ${escapeHtml(no)}<br>${vize?'Vize':'Pasaport'} bitiş: ${date.split('-').reverse().join('.')}${vize?' (pasaport süresi değildir)':''}<br>${chk}`}
+window.onScanResult=readMrz;
+function bindScan(){$x('cP').onclick=()=>readMrz($x('cT').value);$x('cB').onclick=()=>{if(window.AndroidScanner)window.AndroidScanner.scan();else $x('cR').textContent='Bu cihazda desteklenmiyor. Metni yapıştırma yolunu kullanın.'}}
+/* mobil alt bar */
+(()=>{const n=document.createElement('nav');n.id='mBar';[['🛂 Pasaport',passportTool],['🔎 Seri No',serialTool],['💬 Sorular',questions]].forEach(([t,f])=>{const x=document.createElement('button');x.className='btn';x.textContent=t;x.onclick=f;n.append(x)});document.body.append(n)})();
+/* marka adlarını yalnızca ekranda gizle (veriye dokunmaz) */
+const BR=/(?<![\p{L}\p{N}])(AJET|AJet|Ajet|ajet|TGS)(?![\p{L}\p{N}])\s?/gu;
+function scrub(){const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let t;while(t=w.nextNode()){if(/^(SCRIPT|STYLE|TEXTAREA)$/.test(t.parentNode.nodeName))continue;const v=t.data.replace(BR,'');if(v!==t.data)t.data=v}}
+new MutationObserver(scrub).observe(document.body,{childList:true,subtree:true,characterData:true});scrub();
+loadLangs();syncMonth();setInterval(()=>{syncMonth();loadLangs()},60000);
 
 (async function initApp() {
   await restorePersistedSession();
