@@ -900,6 +900,10 @@ table {
 #mBar .btn{flex:1;min-height:48px}
 body{padding-bottom:calc(4.5rem + env(safe-area-inset-bottom,0px))}
 }
+img,video{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+img.xfs{cursor:zoom-in}
+#fsImg{position:fixed;inset:0;z-index:100000;background:#000;display:flex;align-items:center;justify-content:center}
+#fsImg img{max-width:100%;max-height:100%;object-fit:contain}
 </style>
 </head>
 <body>
@@ -1987,7 +1991,7 @@ async function copyCurrentModalRules() {
             });
           }
         } catch (_) {}
-        imageHtml = `<br><img src="${escapeCopyHtml(usableSrc)}" alt="${escapeCopyHtml(title)}" style="max-width:600px;height:auto;">`;
+        imageHtml = '';
       }
       htmlParts.push(`<li><strong>${escapeCopyHtml(title)}</strong>${note ? `<br>${escapeCopyHtml(note)}` : ''}${imageHtml}</li>`);
     } else {
@@ -2646,25 +2650,24 @@ function serialTool(){const L=APP_DATA.alerts.stolenSerials;pop('🔎 Çalıntı
   R.innerHTML=(r.hits.length?'⛔ ÇALINTI LİSTESİNDE<br>'+r.hits.map(escapeHtml).join('<br>'):`Eşleşme bulunmadı (${L.length} kayıt tarandı).`)+(r.unread.length?`<p>⚠️ Okunamayan kayıtlar, elle kontrol edin:<br>${r.unread.map(escapeHtml).join('<br>')}</p>`:'')};
  $x('sB').onclick=go;$x('sN').onkeydown=e=>{if(e.key==='Enter')go()}}
 /* görsel kütüphane */
-const FB='fake_ppt';
 function library(){const all=APP_DATA.destinations.flatMap(d=>d.rules.filter(isImg).map(r=>({d,r,t:nz([r.title,r.note,d.iata,d.countryCity].join(' '))})));
  const can=canMutateData();
- pop('🖼️ Görsel kütüphane',`<div class="xrow"><select id="lC"><option value="">Tüm görseller</option><option value="s">Sahte Örnekleri</option></select><input id="lQ" placeholder="Ara"></div>${can?'<div id="lUp" hidden><label>Sahte Örnekleri: resim veya video<input type="file" id="lF" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label><input id="lD" placeholder="Açıklama (isteğe bağlı)"><button class="btn" id="lB">⬆️ Yükle</button><div id="lS"></div></div>':''}<div id="lG" class="xgrid"></div>`);
+ pop('🖼️ Görsel kütüphane',`<div class="xrow"><select id="lC"><option value="">Tüm görseller</option><option value="s">Sahte Örnekleri</option></select><input id="lQ" placeholder="Ara"></div>${can?'<div id="lUp" hidden><label>Sahte Örnekleri: ImageKit resim veya video bağlantısı<input type="url" id="lF" placeholder="https://ik.imagekit.io/..." autocomplete="off"></label><input id="lD" placeholder="Açıklama (isteğe bağlı)"><button class="btn" id="lB">➕ Ekle</button><div id="lS"></div></div>':''}<div id="lG" class="xgrid"></div>`);
  let up=[],err='';
- const fig=(u,video,cap)=>`<figure>${video?`<video src="${escapeHtml(u)}" controls playsinline preload="metadata" style="width:100%"></video>`:`<a href="${escapeHtml(u)}" target="_blank" rel="noopener"><img src="${escapeHtml(u)}" alt="" style="width:100%"></a>`}<figcaption>${cap}</figcaption></figure>`;
+ const fig=(u,video,cap)=>`<figure>${video?`<video src="${escapeHtml(u)}" controls controlslist="nodownload noremoteplayback noplaybackrate" disablepictureinpicture disableremoteplayback playsinline preload="metadata" style="width:100%"></video>`:`<img class="xfs" src="${escapeHtml(u)}" alt="">`}<figcaption>${cap}</figcaption></figure>`;
  const draw=()=>{if(!$x('lG'))return;const c=$x('lC').value,q=nz($x('lQ').value);if($x('lUp'))$x('lUp').hidden=c!=='s';
   const L=all.filter(x=>(!c||/sahte|fake/.test(x.t))&&x.t.includes(q));
   const U=up.filter(x=>nz(x.aciklama).includes(q));
   $x('lG').innerHTML=(U.map(x=>fig(x.url,x.medya_tipi==='video',`${escapeHtml(x.aciklama||'Sahte örneği')}<br><small>${new Date(x.yuklenme_tarihi).toLocaleDateString('tr-TR')}</small>`)).join('')+L.map(x=>fig(isImg(x.r),false,`${escapeHtml(x.r.title||'Görsel')}<br><small>${escapeHtml(x.d.iata)} ${escapeHtml(x.r.note||'')}</small>`)).join('')||'<p>Görsel bulunamadı.</p>')+(err?`<p>⚠️ ${err}</p>`:'')};
  const load=async()=>{try{if(offlineAt||!navigator.onLine)throw 0;const r=await fetch(`${SUPABASE_URL}/rest/v1/fake_ppt_id?select=*&order=yuklenme_tarihi.desc`,{cache:'no-store',headers:sbHeaders()});if(!r.ok)throw 0;up=await r.json();err=''}catch(_){up=[];err='Yüklenen sahte örnekleri için internet bağlantısı ve tablo erişimi gerekir.'}draw()};
- if(can)$x('lB').onclick=async()=>{const f=$x('lF').files[0],S=$x('lS'),B=$x('lB');if(!f||!canMutateData())return;
-  if(offlineAt||!navigator.onLine){S.textContent='Çevrimdışıyken yükleme yapılamaz.';return}
-  if(f.size>50*1048576){S.textContent='Dosya 50 MB sınırını aşıyor.';return}
-  B.disabled=true;S.textContent='Yükleniyor...';
-  try{const path=Date.now()+'_'+f.name.replace(/[^\w.]+/g,'_');
-   let r=await fetch(`${SUPABASE_URL}/storage/v1/object/${FB}/${path}`,{method:'POST',headers:{...sbHeaders(),'Content-Type':f.type},body:f});if(!r.ok)throw new Error(await readSbError(r));
-   r=await fetch(`${SUPABASE_URL}/rest/v1/fake_ppt_id`,{method:'POST',headers:sbHeaders(),body:JSON.stringify({url:`${SUPABASE_URL}/storage/v1/object/public/${FB}/${path}`,medya_tipi:f.type.startsWith('video')?'video':'image',aciklama:$x('lD').value.trim()})});if(!r.ok)throw new Error(await readSbError(r));
-   S.textContent='Yüklendi ✓';$x('lF').value=$x('lD').value='';await load()}catch(e){S.textContent='Yüklenemedi: '+e.message}B.disabled=false};
+ if(can)$x('lB').onclick=async()=>{const url=$x('lF').value.trim(),S=$x('lS'),B=$x('lB');if(!canMutateData())return;
+  if(offlineAt||!navigator.onLine){S.textContent='Çevrimdışıyken ekleme yapılamaz.';return}
+  let u;try{u=new URL(url)}catch(_){}
+  const m=u&&u.protocol==='https:'&&u.hostname==='ik.imagekit.io'&&u.pathname.match(/\.(mp4|webm|mov|jpe?g|png|webp)$/i);
+  if(!m){S.textContent='ImageKit dosya bağlantısını yapıştırın (.mp4, .webm, .mov, .jpg, .png, .webp).';return}
+  B.disabled=true;S.textContent='Kaydediliyor...';
+  try{const r=await fetch(`${SUPABASE_URL}/rest/v1/fake_ppt_id`,{method:'POST',headers:sbHeaders(),body:JSON.stringify({url,medya_tipi:/mp4|webm|mov/i.test(m[1])?'video':'image',aciklama:$x('lD').value.trim()})});if(!r.ok)throw new Error(await readSbError(r));
+   S.textContent='Eklendi ✓';$x('lF').value=$x('lD').value='';await load()}catch(e){S.textContent='Eklenemedi: '+e.message}B.disabled=false};
  $x('lC').onchange=$x('lQ').oninput=draw;draw();load()}
 /* sorular */
 const QTR=['Nereye gidiyorsunuz?','Seyahat amacınız nedir?','Ne kadar kalacaksınız?','Nerede kalacaksınız?','Dönüş biletiniz var mı?','Yanınızda ne kadar paranız var?','Pasaportunuzu ve vizenizi gösterin.'];
@@ -2756,6 +2759,10 @@ const BR=/(?<![\p{L}\p{N}])(AJET|AJet|Ajet|ajet|TGS)(?![\p{L}\p{N}])\s?/gu;
 function scrub(){const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let t;while(t=w.nextNode()){if(/^(SCRIPT|STYLE|TEXTAREA)$/.test(t.parentNode.nodeName))continue;const v=t.data.replace(BR,'');if(v!==t.data)t.data=v}}
 new MutationObserver(scrub).observe(document.body,{childList:true,subtree:true,characterData:true});scrub();
 loadLangs();syncMonth();setInterval(()=>{syncMonth();loadLangs()},60000);
+
+/* medya koruması */
+['contextmenu','dragstart'].forEach(ev=>document.addEventListener(ev,e=>{if(e.target.closest&&e.target.closest('img,video'))e.preventDefault()},true));
+document.addEventListener('click',e=>{if(!e.target.matches('img.xfs'))return;const o=document.createElement('div');o.id='fsImg';const i=document.createElement('img');i.src=e.target.src;o.append(i);o.onclick=()=>o.remove();document.body.append(o)});
 
 (async function initApp() {
   await restorePersistedSession();
