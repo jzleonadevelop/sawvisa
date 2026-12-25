@@ -896,14 +896,55 @@ table {
 @media (max-width:700px){
 .header-actions{flex-wrap:wrap;overflow:visible}
 .xbar .btn:not(:nth-child(3)){display:none}
-#mBar{display:flex;gap:.4rem;position:fixed;left:0;right:0;bottom:0;z-index:90;padding:.5rem .5rem calc(.5rem + env(safe-area-inset-bottom,0px));background:var(--surface-2);border-top:1px solid var(--border)}
+#mBar{display:none;gap:.4rem;position:fixed;left:0;right:0;bottom:0;z-index:90;padding:.5rem .5rem calc(.5rem + env(safe-area-inset-bottom,0px));background:var(--surface-2);border-top:1px solid var(--border)}
 #mBar .btn{flex:1;min-height:48px}
-body{padding-bottom:calc(4.5rem + env(safe-area-inset-bottom,0px))}
+
 }
 img,video{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
 img.xfs{cursor:zoom-in}
 #fsImg{position:fixed;inset:0;z-index:100000;background:#000;display:flex;align-items:center;justify-content:center}
 #fsImg img{max-width:100%;max-height:100%;object-fit:contain}
+/* ===== v3: ana menü, pop-up liste, büyük düzenleme alanları ===== */
+:root{color-scheme:light}[data-theme="dark"]{color-scheme:dark}
+[data-theme="dark"] .btn[style*="background:var(--primary)"]{color:#0f172a!important}
+#homeTiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;width:100%;max-width:960px;margin:0 auto 1rem}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;min-height:128px;padding:.9rem .6rem;border:2px solid rgba(255,255,255,.35);border-radius:18px;color:#fff;font:inherit;font-weight:800;font-size:.95rem;line-height:1.25;text-align:center;cursor:pointer;box-shadow:0 6px 16px rgba(15,23,42,.28);background:var(--c)}
+.tile i{font-style:normal;font-size:2rem;line-height:1}
+.tile small{font-size:.75rem;font-weight:700;background:rgba(0,0,0,.28);border-radius:99px;padding:.1rem .6rem}
+.tile small:empty{display:none}
+.tile:hover{filter:brightness(1.1)}.tile:active{transform:scale(.97)}
+.tile:focus-visible,#mBar .btn:focus-visible{outline:3px solid #facc15;outline-offset:2px}
+.tile.wide{grid-column:1/-1;min-height:64px;flex-direction:row;gap:.7rem}.tile.wide i{font-size:1.5rem}
+@media(min-width:701px){#homeTiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}.tile{min-height:150px;font-size:1.05rem}.tile.wide{min-height:70px}}
+.controls-bar{max-width:960px;margin-left:auto;margin-right:auto}
+#statsStrip{max-width:960px;margin-left:auto;margin-right:auto}
+#browse{display:none}
+#browse.searching,#browse.open{display:block}
+#browse.open{position:fixed;inset:0;z-index:80;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:0 max(.8rem,calc((100% - 1200px)/2)) calc(6rem + env(safe-area-inset-bottom,0px))}
+#browseHead{display:none}
+#browse.open #browseHead{display:flex;flex-direction:column;gap:.55rem;position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(.7rem + env(safe-area-inset-top,0px)) 0 .6rem;border-bottom:2px solid var(--border)}
+.browse-row{display:flex;justify-content:space-between;align-items:center;gap:.6rem}
+#browseClose{background:var(--danger);border-color:var(--danger);color:#fff;font-weight:800;min-height:42px}
+#browseSearch{width:100%;padding:.65rem .8rem;font:inherit;font-size:16px;border-radius:10px;border:2px solid var(--primary);background:var(--surface);color:var(--text)}
+#browse #tabsBar{margin:.7rem 0}
+#browse.searching #tabsBar{display:none}
+#browse.open.searching #tabsBar{display:flex}
+body.browsing{overflow:hidden}
+/* büyük düzenleme alanları */
+#newRuleInput,#lightboxRuleInput,#newDestFirstRule,#alertAboutInput{flex:1 1 100%;width:100%!important;min-height:170px;padding:.8rem!important;font:inherit;font-size:16px!important;line-height:1.5;border-radius:10px;border:2px solid var(--primary)!important;background:var(--surface)!important;color:var(--text)!important;resize:vertical}
+#lightboxRuleInput{min-height:200px}
+#modalBackdrop .modal{max-width:860px;width:100%}
+.rule-item-text,.lightbox-desc{white-space:pre-wrap}
+#lightboxBackdrop .lightbox-info-pane{overflow-y:auto}
+/* videolar */
+.xgrid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));align-items:start}
+.xgrid video{display:block;width:100%;height:200px;max-height:32vh;object-fit:contain;background:#000;border-radius:8px}
+@media(max-width:700px){
+.xgrid{grid-template-columns:1fr}
+#mBar{box-shadow:0 -6px 18px rgba(15,23,42,.3);border-top:2px solid var(--primary)}
+#mBar .btn{color:#fff;border:2px solid rgba(255,255,255,.35);font-weight:800;font-size:.85rem;justify-content:center;background:var(--c)}
+.lightbox-box{overflow-y:auto}
+}
 </style>
 </head>
 <body>
@@ -1009,7 +1050,7 @@ img.xfs{cursor:zoom-in}
         <label style="font-size:0.78rem;font-weight:700;color:var(--text-muted);">Başlık</label>
         <input type="text" id="lightboxTitleInput" style="padding:0.45rem 0.6rem;border-radius:8px;border:1.5px solid var(--border);background:var(--surface-2);color:var(--text);font-size:0.84rem;">
         <label style="font-size:0.78rem;font-weight:700;color:var(--text-muted);">Kural / Not</label>
-        <textarea id="lightboxRuleInput" rows="3" style="padding:0.5rem 0.6rem;border-radius:8px;border:1.5px solid var(--border);background:var(--surface-2);color:var(--text);font-size:0.84rem;resize:vertical;"></textarea>
+        <textarea id="lightboxRuleInput" rows="8" style="padding:0.5rem 0.6rem;border-radius:8px;border:1.5px solid var(--border);background:var(--surface-2);color:var(--text);font-size:0.84rem;resize:vertical;"></textarea>
         <button type="button" class="btn" style="background:var(--primary);color:#fff;border-color:var(--primary);" onclick="saveLightboxMeta()">💾 Kaydet</button>
       </div>
       <div style="margin-top:auto;font-size:0.75rem;color:var(--text-muted);" id="lightboxDate"></div>
@@ -1037,7 +1078,7 @@ img.xfs{cursor:zoom-in}
         </label>
         <label>Ülke / Şehir <input type="text" id="newDestCountryCity" required></label>
         <label>Pasaport Geçerlilik Süresi <input type="text" id="newDestPassport" value="En az 3-6 ay"></label>
-        <label>İlk Kural (Opsiyonel) <input type="text" id="newDestFirstRule"></label>
+        <label>İlk Kural (Opsiyonel) <textarea id="newDestFirstRule" rows="6"></textarea></label>
         <div id="addDestError" style="color:var(--danger);font-size:0.82rem;font-weight:600;display:none;"></div>
         <button type="submit" class="btn" id="addDestSubmitBtn" style="background:var(--primary);color:#fff;border-color:var(--primary);justify-content:center;padding:0.65rem;">💾 Kaydet</button>
       </form>
@@ -1637,7 +1678,7 @@ function renderAlerts() {
       <select id="alertCatSelect">
         ${['GENEL','BASLIK','POLIS_KASESI','CALINTI_SERI','DIKKAT','INAD','SAHTE'].map(c => `<option value="${c}" ${alertEditState.category === c ? 'selected' : ''}>${c}</option>`).join('')}
       </select>
-      <input type="text" id="alertAboutInput" value="${escapeHtml(alertEditState.about)}" placeholder="Alert metni..." style="flex:1;min-width:240px;">
+      <textarea id="alertAboutInput" rows="6" placeholder="Alert metni...">${escapeHtml(alertEditState.about)}</textarea>
       <button type="button" class="btn" style="background:var(--primary);color:#fff;border-color:var(--primary);" onclick="saveAlertItem()">💾 Kaydet</button>
       ${(alertEditState.id != null || alertEditState.matchText) ? `<button type="button" class="btn" onclick="cancelAlertEdit()">İptal</button>` : ''}
       <span id="alertCrudStatus" style="font-size:0.78rem;color:var(--text-muted);"></span>
@@ -1913,7 +1954,7 @@ function openModal(iata) {
           <span style="font-size:0.75rem;" id="supabaseSaveStatus"></span>
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
-          <input type="text" id="newRuleInput" placeholder="Kural metni girin..." style="flex:1;min-width:190px;padding:0.5rem 0.65rem;border-radius:8px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);">
+          <textarea id="newRuleInput" rows="6" placeholder="Kural metni girin..."></textarea>
           <select id="newRuleRiskRateSelect" style="padding:0.5rem;border-radius:8px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-weight:700;">
             <option value="normal">normal</option>
             <option value="orta">orta</option>
@@ -2631,8 +2672,8 @@ const $x=id=>document.getElementById(id);
 /* pasaport */
 function passportTool(){const n=new Date(),now=new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,16);
  const m=(String(currentModalDest&&$x('modalBackdrop').classList.contains('open')?currentModalDest.passport:'').match(/(\d+)\s*ay/i)||[])[1];
- pop('🛂 Pasaport süresi hesapla',`<label>Uçuş tarihi ve saati<input type="datetime-local" id="pF" value="${now}"></label><label>Pasaport bitiş tarihi<input type="date" id="pE"></label><label>Uçuştan sonra gereken geçerlilik (ay)<input type="number" id="pM" min="0" max="24" value="${m??6}"></label><small>Kural dönüş veya çıkış tarihine göre isteniyorsa o tarihi girin.</small><button class="btn" id="pB">Hesapla</button><div id="pR"></div>${scanHtml}`);
- bindScan();
+ pop('🛂 Pasaport süresi hesapla',`<label>Uçuş tarihi ve saati<input type="datetime-local" id="pF" value="${now}"></label><label>Pasaport bitiş tarihi<input type="date" id="pE"></label><label>Uçuştan sonra gereken geçerlilik (ay)<input type="number" id="pM" min="0" max="24" value="${m??6}"></label><small>Kural dönüş veya çıkış tarihine göre isteniyorsa o tarihi girin.</small><button class="btn" id="pB">Hesapla</button><div id="pR"></div>`);
+ 
  $x('pB').onclick=()=>{const f=$x('pF').value,e=$x('pE').value,R=$x('pR');if(!f||!e||$x('pM').value===''){R.textContent='Tarihleri ve ayı girin.';return}
   const [y,mo,d]=f.slice(0,10).split('-').map(Number),k=mo-1+Number($x('pM').value),last=new Date(Date.UTC(y,k+1,0)).getUTCDate(),diff=Math.round((Date.parse(e)-Date.UTC(y,k,Math.min(d,last)))/864e5);
   R.className=diff>=0?'xok':'xno';R.textContent=diff>=0?`UYGUN • ${diff} GÜN FAZLA`:`UYGUN DEĞİL • ${-diff} GÜN EKSİK`}}
@@ -2642,8 +2683,8 @@ function findSerial(input,list){const c=s=>nz(s).toUpperCase().replace(/(\d)[ .]
  list.forEach(it=>{const s=c(it.about);let found=0,rest=s.replace(/([A-Z]{0,4})[ ]?(\d{5,})\s*(?:-|–|—|ILE|\/)\s*([A-Z]{0,4})[ ]?(\d{5,})/g,(_,p,a,q,b)=>{found++;let x=BigInt(a),y=BigInt(b);if(x>y)[x,y]=[y,x];if(same(p)&&n>=x&&n<=y)hits.push(it.about);return' '});
   for(const m of rest.matchAll(/([A-Z]{0,4})[ ]?(\d{5,})/g)){found++;if(same(m[1])&&n===BigInt(m[2]))hits.push(it.about)}if(!found)unread.push(it.about)});
  return{hits:[...new Set(hits)],unread}}
-function serialTool(){const L=APP_DATA.alerts.stolenSerials;pop('🔎 Çalıntı Schengen vize seri no',`<label>Vize numarası<input id="sN" autocomplete="off"></label><button class="btn" id="sB">Ara</button><div id="sR"></div>${scanHtml}`);
- bindScan();
+function serialTool(){const L=APP_DATA.alerts.stolenSerials;pop('🔎 Çalıntı Schengen vize seri no',`<label>Vize numarası<input id="sN" autocomplete="off"></label><button class="btn" id="sB">Ara</button><div id="sR"></div>`);
+ 
  const go=()=>{const r=findSerial($x('sN').value,L),R=$x('sR');R.className='';if(!r){R.textContent='Numarayı harf + rakam olarak girin.';return}
   if(!L.length){R.className='xno';R.textContent='Liste boş veya yüklenemedi. Kontrol YAPILAMADI.';return}
   R.className=r.hits.length?'xno':'';
@@ -2714,8 +2755,6 @@ openModal=function(iata){_om(iata);const d=APP_DATA.destinations.find(x=>x.iata=
  if(isAdminLoggedIn())[...ul.children].slice(-d.rules.length).forEach((li,i)=>{li.draggable=true;li.ondragstart=e=>e.dataTransfer.setData('text/plain',i);li.ondragover=e=>e.preventDefault();li.ondrop=e=>{e.preventDefault();const f=e.dataTransfer.getData('text/plain');if(f!=='')moveRule(Number(f),i)};
   const s=document.createElement('span');s.className='xmove';s.innerHTML='⠿ <button>▲</button><button>▼</button>';s.onclick=e=>{e.stopPropagation();if(e.target.tagName==='BUTTON')moveRule(i,i+(e.target.textContent==='▲'?-1:1))};li.prepend(s)});
  mark(ul)};
-/* araç çubuğu */
-(()=>{const b=document.createElement('div');b.className='xbar';[['🛂 Pasaport süresi',passportTool],['🔎 Vize seri no',serialTool],['🖼️ Görsel kütüphane',library],['💬 Şüpheli Profil Dil Testi',questions]].forEach(([t,f])=>{const x=document.createElement('button');x.className='btn';x.textContent=t;x.onclick=f;b.append(x)});$x('tabsBar').before(b)})();
 
 /* ===== v2.7 ===== */
 let srvMonth='';
@@ -2740,20 +2779,6 @@ function langEditor(l){const[code='',...Q]=(LANG[l]||'').split('|'),tr=QT[l]||QT
  $x('eN').value=l;$x('eK').value=code;$x('eU').value=Object.keys(CTRY).filter(c=>CTRY[c].split(',').includes(l)).join(', ');$x('eS').value=Q.map((q,i)=>`${tr[i]||''} | ${q}`).join('\n');
  $x('eB').onclick=()=>{const dil=$x('eN').value.trim(),kod=$x('eK').value.trim(),sorular=$x('eS').value.split('\n').map(x=>x.split('|').map(y=>y.trim())).filter(x=>x[0]&&x[1]).map(([tr,s])=>({tr,s}));
   if(!dil||!kod||!sorular.length||!$x('eU').value.trim()){alert('Tüm alanları doldurun.');return}saveLang({dil,kod,ulkeler:$x('eU').value,sorular,silindi:false})}}
-/* kamera / MRZ */
-const scanHtml='<hr><button class="btn" id="cB">📷 Kamera ile oku</button><label>veya MRZ satırlarını yapıştırın<textarea id="cT" rows="3" style="width:100%;font-family:monospace"></textarea></label><button class="btn" id="cP">MRZ kontrol et</button><div id="cR"></div>';
-function readMrz(text){const R=$x('cR');if(!R)return;const L=String(text).toUpperCase().split(/\n/).map(x=>x.replace(/\s/g,'')).filter(Boolean),a=L[L.length-2],b=L[L.length-1];
- if(!a||b.length<28||!/^[PV]/.test(a)){R.textContent='MRZ okunamadı: iki alt satırın tamamını girin.';return}
- const e=b.slice(21,27),sum=[...e].reduce((n,c,i)=>n+Number(c)*[7,3,1][i%3],0)%10;
- if(!/^\d{6}$/.test(e)||String(sum)!==b[27]){R.textContent='Bitiş tarihi doğrulanamadı, elle kontrol edin.';return}
- const no=b.slice(0,9).replace(/</g,''),date=`20${e.slice(0,2)}-${e.slice(2,4)}-${e.slice(4)}`,f=findSerial(no,APP_DATA.alerts.stolenSerials),n=APP_DATA.alerts.stolenSerials.length;
- const chk=!n?'⚠️ Çalıntı listesi yüklenemedi, kontrol YAPILAMADI.':!f?'⚠️ Numara listede otomatik aranamadı, elle kontrol edin.':f.hits.length?'⛔ ÇALINTI LİSTESİNDE':`Listede eşleşme yok${f.unread.length?' (okunamayan kayıtları elle kontrol edin)':''}.`;
- const vize=a[0]==='V';if(!vize&&$x('pE')){$x('pE').value=date;$x('pB').click()}
- R.className=f&&f.hits.length?'xno':'';R.innerHTML=`${vize?'Vize':'Pasaport'} no: ${escapeHtml(no)}<br>${vize?'Vize':'Pasaport'} bitiş: ${date.split('-').reverse().join('.')}${vize?' (pasaport süresi değildir)':''}<br>${chk}`}
-window.onScanResult=readMrz;
-function bindScan(){$x('cP').onclick=()=>readMrz($x('cT').value);$x('cB').onclick=()=>{if(window.AndroidScanner)window.AndroidScanner.scan();else $x('cR').textContent='Bu cihazda desteklenmiyor. Metni yapıştırma yolunu kullanın.'}}
-/* mobil alt bar */
-(()=>{const n=document.createElement('nav');n.id='mBar';[['🛂 Pasaport',passportTool],['🔎 Seri No',serialTool],['💬 Sorular',questions]].forEach(([t,f])=>{const x=document.createElement('button');x.className='btn';x.textContent=t;x.onclick=f;n.append(x)});document.body.append(n)})();
 /* marka adlarını yalnızca ekranda gizle (veriye dokunmaz) */
 const BR=/(?<![\p{L}\p{N}])(AJET|AJet|Ajet|ajet|TGS)(?![\p{L}\p{N}])\s?/gu;
 function scrub(){const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let t;while(t=w.nextNode()){if(/^(SCRIPT|STYLE|TEXTAREA)$/.test(t.parentNode.nodeName))continue;const v=t.data.replace(BR,'');if(v!==t.data)t.data=v}}
@@ -2763,6 +2788,37 @@ loadLangs();syncMonth();setInterval(()=>{syncMonth();loadLangs()},60000);
 /* medya koruması */
 ['contextmenu','dragstart'].forEach(ev=>document.addEventListener(ev,e=>{if(e.target.closest&&e.target.closest('img,video'))e.preventDefault()},true));
 document.addEventListener('click',e=>{if(!e.target.matches('img.xfs'))return;const o=document.createElement('div');o.id='fsImg';const i=document.createElement('img');i.src=e.target.src;o.append(i);o.onclick=()=>o.remove();document.body.append(o)});
+
+/* ===== v3 ana menü ===== */
+(()=>{
+ const controls=document.querySelector('.controls-bar'),area=$x('contentArea'),tabs=$x('tabsBar'),main=$x('searchInput');
+ const browse=document.createElement('section');browse.id='browse';
+ browse.innerHTML='<div id="browseHead"><div class="browse-row"><h2 id="browseTitle"></h2><button class="btn" id="browseClose">✕ Kapat</button></div><input id="browseSearch" type="search" placeholder="IATA, ülke, şehir veya kural ara..." autocomplete="off"></div>';
+ browse.append(tabs,area);controls.after(browse);
+ const setSearch=v=>{main.value=v;main.dispatchEvent(new Event('input'))};
+ const close=()=>{browse.classList.remove('open');document.body.classList.remove('browsing');activeTab='TÜMÜ';$x('browseSearch').value='';setSearch('')};
+ const open=(tab,title)=>{activeTab=tab;$x('browseTitle').textContent=title;$x('browseSearch').value=main.value;$x('browseSearch').hidden=tab!=='TÜMÜ';browse.classList.add('open');document.body.classList.add('browsing');renderTabs();renderContent();browse.scrollTop=0};
+ $x('browseClose').onclick=close;
+ $x('browseSearch').oninput=e=>setSearch(e.target.value);
+ tabs.addEventListener('click',()=>{$x('browseSearch').hidden=activeTab==='ALERT'||activeTab==='LINKLER'||activeTab==='FAVORILER'});
+ const onSearch=()=>{browse.classList.toggle('searching',!!searchQuery);$x('homeTiles').hidden=!!searchQuery&&!browse.classList.contains('open');
+  if(!browse.classList.contains('open')&&activeTab!=='TÜMÜ'){activeTab='TÜMÜ';renderTabs();renderContent()}};
+ main.addEventListener('input',onSearch);$x('clearSearchBtn').addEventListener('click',onSearch);
+ const T=[['all','🌍','Tüm destinasyonlar ve kuralları','#1d4ed8',()=>open('TÜMÜ','Tüm destinasyonlar')],
+  ['link','🔗','Faydalı linkler','#0f766e',()=>open('LINKLER','Faydalı linkler')],
+  ['alert','🚨','Alert ve genel','#b91c1c',()=>open('ALERT','Alert ve genel')],
+  ['pass','🛂','Pasaport süre kontrolü','#6d28d9',passportTool],
+  ['visa','🔎','Vize kontrolü (sahte / çalıntı)','#a34a06',serialTool],
+  ['ask','💬','Şüpheli yolcu soruları','#be185d',questions],
+  ['lib','🖼️','Görsel kütüphane','#334155',library]];
+ const grid=document.createElement('nav');grid.id='homeTiles';
+ T.forEach(([k,ic,label,color,fn])=>{const b=document.createElement('button');b.type='button';b.className='tile'+(k==='lib'?' wide':'');b.style.setProperty('--c',color);b.innerHTML=`<i>${ic}</i><span>${label}</span><small data-k="${k}"></small>`;b.onclick=fn;grid.append(b)});
+ controls.after(grid);
+ const count=()=>{const n={all:APP_DATA.destinations.length,link:APP_DATA.links.length,alert:APP_DATA.alerts.general.length};grid.querySelectorAll('small').forEach(s=>s.textContent=n[s.dataset.k]??'')};
+ const rt=renderTabs;renderTabs=function(){rt();count()};
+ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const p=$x('xPop'),m=document.querySelector('.modal-backdrop.open,.lightbox-backdrop.open');if(p)p.remove();else if(m)m.classList.remove('open');else if(browse.classList.contains('open'))close()});
+ document.addEventListener('play',e=>document.querySelectorAll('video').forEach(v=>{if(v!==e.target)v.pause()}),true);
+})();
 
 (async function initApp() {
   await restorePersistedSession();
