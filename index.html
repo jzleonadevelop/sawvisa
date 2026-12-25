@@ -2827,7 +2827,7 @@ document.addEventListener('click',e=>{if(!e.target.matches('img.xfs'))return;con
 })();
 </script>
 <style>
-.xbox.wide{width:min(1100px,100%)}
+.mc-type{display:flex;gap:.6rem;flex-wrap:wrap}.mc-type .btn{flex:1;min-height:52px;justify-content:center;font-weight:800}.mc-type .btn.on{background:var(--primary);color:#fff}.mc-in[hidden]{display:none}.xbox.wide{width:min(1100px,100%)}
 .mc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:.8rem;align-items:start}
 .mc-in,.mc-card{border:2px solid var(--border);border-radius:12px;padding:.8rem;display:flex;flex-direction:column;gap:.45rem;min-width:0}
 .mc-card{border-color:var(--primary)}.mc-card.visa{border-color:var(--success)}
@@ -2859,17 +2859,48 @@ const mrzShow=(m,k)=>k==='dob'?mrzDate(m.dob,true):k==='exp'?mrzDate(m.exp):m[k]
 /* ===== PC: MRZ görüntü karşılaştırma ===== */
 let ocrLib;
 const loadOcr=()=>ocrLib||(ocrLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=()=>{ocrLib=null;no(new Error('OCR kütüphanesi indirilemedi (internet gerekli)'))};document.head.append(s)}));
+function ocrFix(a,b){
+ const L=x=>x.replace(/[01258]/g,c=>({0:'O',1:'I',2:'Z',5:'S',8:'B'})[c]),D=x=>x.replace(/[OQDISBZ]/g,c=>({O:'0',Q:'0',D:'0',I:'1',S:'5',B:'8',Z:'2'})[c]);
+ const len=b.length<=38?36:44;
+ a=(a.slice(0,2)+L(a.slice(2))).replace(/<<<.*$/,'').slice(0,len).padEnd(len,'<');
+ b=b.slice(0,len).padEnd(len,'<');
+ for(const[i,j,f]of[[9,10,D],[10,13,L],[13,20,D],[21,28,D]])b=b.slice(0,i)+f(b.slice(i,j))+b.slice(j);
+ if(len===44){const k=b.slice(28,42).indexOf('<<<');if(k>=0)b=b.slice(0,28+k)+'<'.repeat(14-k)+b.slice(42)}
+ return a+'\n'+b}
+/* Gölge ve renkli zemin için yerel eşikleme */
+function binarize(c){const g=c.getContext('2d'),W=c.width,H=c.height,d=g.getImageData(0,0,W,H),p=d.data,S=new Float64Array((W+1)*(H+1)),r=Math.round(W/60);
+ for(let y=0;y<H;y++){let row=0;for(let x=0;x<W;x++){row+=p[(y*W+x)*4];S[(y+1)*(W+1)+x+1]=S[y*(W+1)+x+1]+row}}
+ const v=new Uint8ClampedArray(W*H);for(let y=0;y<H;y++){const y0=Math.max(0,y-r),y1=Math.min(H,y+r+1);for(let x=0;x<W;x++){const x0=Math.max(0,x-r),x1=Math.min(W,x+r+1),m=(S[y1*(W+1)+x1]-S[y0*(W+1)+x1]-S[y1*(W+1)+x0]+S[y0*(W+1)+x0])/((x1-x0)*(y1-y0));v[y*W+x]=p[(y*W+x)*4]<m*.85?0:255}}
+ for(let i=0;i<v.length;i++)p[i*4]=p[i*4+1]=p[i*4+2]=v[i];g.putImageData(d,0,0)}
+/* OCR metninde art arda gelen iki MRZ satırını bul */
+function mrzFind(text){
+ const L=String(text).toUpperCase().replace(/«/g,'<<').split('\n').map(x=>x.replace(/[^A-Z0-9<]/g,'')).filter(Boolean);
+ for(let i=0;i<L.length-1;i++){const m=L[i].match(/(P[<A-Z]|V[<NCD])[A-Z0]{3}[A-Z]*<.*$/);if(m&&m[0].length>=30&&L[i+1].length>=34){let best,score=99;for(let o=0;o<5&&L[i+1].length-o>=34;o++){const c=ocrFix(m[0],L[i+1].slice(o)),n=mrzParse(c).bad.length;if(n<score){best=c;score=n}}return best}}
+ return null}
 async function ocrMrz(file,status){
- const T=await loadOcr(),img=await createImageBitmap(file),w=await T.createWorker('eng');
+ const T=await loadOcr(),img=await createImageBitmap(file),w=await T.createWorker('mrz',1,{langPath:'https://cdn.jsdelivr.net/gh/DoubangoTelecom/tesseractMRZ@1e7adfecda5f3c9ae1fb12cf6b4b8c3958c63e46/tessdata_best',gzip:false});
  try{await w.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<',tessedit_pageseg_mode:'6'});
-  let last='';for(const part of[.3,.45,1]){status('Görüntü okunuyor...');const c=document.createElement('canvas'),sh=img.height*part,k=1800/img.width;c.width=1800;c.height=sh*k;const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.4)';g.drawImage(img,0,img.height-sh,img.width,sh,0,0,c.width,c.height);
-   last=(await w.recognize(c)).data.text;const m=mrzParse(last);if(m&&!m.bad.length)break}
-  return last}finally{await w.terminate()}
+  /* MRZ fotoğrafın neresinde olursa olsun: yatay şeritler halinde tara (alttan üste) */
+  const bands=[];for(const h of[.14,.22,.34])for(let y=1-h;y>-h/2;y-=h/2)bands.push([Math.max(0,y),h]);bands.push([0,1]);
+  let best1='',best2='',score=99,n=0;const names={};
+  let zoomed=false;for(let q=0;q<bands.length;q++){const[y,h]=bands[q];status(`MRZ aranıyor... (${++n}/${bands.length})`);
+   for(const[side,local]of[[0,true],[0,false]]){
+    const c=document.createElement('canvas'),sw=img.width*(1-2*side),sh=Math.min(img.height*h,img.height*(1-y)),k=1500/sw;c.width=1500;c.height=Math.round(sh*k);
+    const g=c.getContext('2d');g.filter='grayscale(1)';g.drawImage(img,img.width*side,img.height*y,sw,sh,0,0,c.width,c.height);if(local)binarize(c);
+    const found=mrzFind((await w.recognize(c)).data.text);if(!found)continue;
+    const[l1,l2]=found.split('\n'),bad=mrzParse(found).bad.length;if(bad<score){best2=l2;score=bad}
+    if(!bad&&!zoomed){zoomed=true;bands.splice(q+1,0,...[[-.03,.05],[0,.03],[-.02,0],[-.04,.04]].map(([a,b])=>[Math.max(0,y+a),h+b]))}
+    if(/^[PV][A-Z<][A-Z<]{3}[A-Z]+(<[A-Z]+)*<<[A-Z]+(<[A-Z]+)*<*$/.test(l1)){names[l1]=(names[l1]||0)+1;if(!best1||names[l1]>names[best1])best1=l1}
+    if(!score&&names[best1]>1)return best1+'\n'+best2;
+    if(!best1)names._=l1}}
+  return best2?(best1||names._)+'\n'+best2:''}finally{await w.terminate()}
 }
 function mrzCompare(){
- const box=(k,t)=>`<div class="mc-in"><h4>${t}</h4><label>Belge görüntüsü seçin<input type="file" accept="image/*" id="f${k}"></label><div id="s${k}" class="mc-note"></div><label>MRZ (2 satır; düzeltebilir veya MRZ okuyucudan girebilirsiniz)<textarea id="t${k}" rows="3" spellcheck="false"></textarea></label></div>`;
- pop('🪪 MRZ karşılaştırma',`<div class="mc-grid">${box('P','Pasaport')}${box('V','Schengen vizesi')}</div><div class="mc-grid" id="mcOut"></div><div id="mcRes"></div>`).querySelector('.xbox').classList.add('wide');
- const url={},draw=()=>{
+ const box=(k,t)=>`<div class="mc-in" id="in${k}" hidden><h4>2. ${t} görüntüsü</h4><label>Belge görüntüsü seçin<input type="file" accept="image/*" id="f${k}"></label><div id="s${k}" class="mc-note"></div><label>MRZ (2 satır; düzeltebilir veya MRZ okuyucudan girebilirsiniz)<textarea id="t${k}" rows="3" spellcheck="false"></textarea></label></div>`;
+ pop('🪪 MRZ karşılaştırma',`<p><b>1. Belge türünü seçin</b></p><div class="mc-type"><button type="button" class="btn" data-t="P">🛂 Pasaport</button><button type="button" class="btn" data-t="V">🇪🇺 Schengen vizesi</button></div><div class="mc-pick">${box('P','Pasaport')}${box('V','Schengen vizesi')}</div><div class="mc-grid" id="mcOut"></div><div id="mcRes"></div>`).querySelector('.xbox').classList.add('wide');
+ const url={};
+ for(const b of document.querySelectorAll('.mc-type .btn'))b.onclick=()=>{for(const k of['P','V'])$x('in'+k).hidden=k!==b.dataset.t;document.querySelectorAll('.mc-type .btn').forEach(x=>x.classList.toggle('on',x===b))};
+ const draw=()=>{
   const P=mrzParse($x('tP').value),V=mrzParse($x('tV').value),msg=[],diff=new Set();
   if(P&&P.visa)msg.push('Pasaport alanına vize MRZ girilmiş.');if(V&&!V.visa)msg.push('Vize alanına pasaport MRZ girilmiş.');
   if(P&&V&&!P.visa&&V.visa){
@@ -2879,14 +2910,14 @@ function mrzCompare(){
    if(pe<ve){diff.add('exp');msg.push('Pasaport, vize bitişinden sonra 3 ay geçerli görünmüyor; elle kontrol edin.')}
   }
   const card=(m,k,t)=>{if(!m)return $x('t'+k).value.trim()?`<div class="mc-card"><b>${t}: MRZ okunamadı</b></div>`:'';
-   return`<div class="mc-card ${m.visa?'visa':''}"><div class="mc-head">${m.visa?'VİZE':'PASAPORT'} • MRZ verisi, gerçek belge değildir</div>${MRZ_FIELDS.map(([f,n])=>`<div class="mc-row ${diff.has(f)||m.bad.includes(n)?'bad':''}"><span>${n}</span><b>${escapeHtml(mrzShow(m,f))}${m.bad.includes(n)?' ⚠️ kontrol hanesi hatalı':''}</b></div>`).join('')}<pre>${escapeHtml(m.lines.join('\n'))}</pre>${url[k]?`<img class="xfs" src="${url[k]}" alt="Yüklenen görüntü">`:''}</div>`};
+   return`<div class="mc-card ${m.visa?'visa':''}"><div class="mc-head">${m.visa?'VİZE':'PASAPORT'} • MRZ bilgileri</div><div class="${m.bad.length?'xno':'xok'}">${m.bad.length?'⚠️ Kontrol hanesi hatası':'✓ Kontrol haneleri uygun'}</div>${MRZ_FIELDS.map(([f,n])=>`<div class="mc-row ${diff.has(f)||m.bad.includes(n)?'bad':''}"><span>${n}</span><b>${escapeHtml(mrzShow(m,f))}${m.bad.includes(n)?' ⚠️ kontrol hanesi hatalı':''}</b></div>`).join('')}<pre>${escapeHtml(m.lines.join('\n'))}</pre>${url[k]?`<img class="xfs" src="${url[k]}" alt="Yüklenen görüntü">`:''}</div>`};
   $x('mcOut').innerHTML=card(P,'P','Pasaport')+card(V,'V','Vize');
   for(const[m,t]of[[P,'Pasaport'],[V,'Vize']])if(m&&m.bad.length)msg.push(`${t} kontrol hanesi hatalı: ${m.bad.join(', ')}`);
   const stolen=V&&findSerial(V.number,APP_DATA.alerts.stolenSerials);if(stolen&&stolen.hits.length)msg.push('⛔ Vize numarası ÇALINTI LİSTESİNDE');
   const R=$x('mcRes');R.className=msg.length?'xno':P&&V?'xok':'';
-  R.innerHTML=msg.length?msg.map(escapeHtml).join('<br>'):P&&V?'Karşılaştırılan MRZ alanları uyuşuyor. Basılı bilgileri ve fotoğrafı görüntüden ayrıca kontrol edin.':'Karşılaştırma için iki belgeyi de girin.';
+  R.innerHTML=msg.length?msg.map(escapeHtml).join('<br>'):P&&V?'Karşılaştırılan MRZ alanları uyuşuyor. Basılı bilgileri ve fotoğrafı görüntüden ayrıca kontrol edin.':'Karşılaştırmak için diğer belge türünü de seçip girin.';
  };
- for(const k of['P','V']){$x('t'+k).oninput=draw;$x('f'+k).onchange=async e=>{const f=e.target.files[0],S=$x('s'+k);if(!f)return;url[k]=URL.createObjectURL(f);try{const t=await ocrMrz(f,x=>S.textContent=x),m=mrzParse(t);$x('t'+k).value=m?m.lines.join('\n'):t.trim();S.textContent=m?'Okundu. Satırları görüntüyle kontrol edin.':'MRZ bulunamadı. Elle girin veya daha net görüntü seçin.'}catch(x){S.textContent=x.message}draw()}}
+ for(const k of['P','V']){$x('t'+k).oninput=draw;$x('f'+k).onchange=async e=>{const f=e.target.files[0],S=$x('s'+k);if(!f)return;$x('t'+k).value='';S.textContent='Hazırlanıyor...';url[k]=URL.createObjectURL(f);try{const t=await ocrMrz(f,x=>S.textContent=x),m=mrzParse(t);$x('t'+k).value=m?m.lines.join('\n'):t.trim();S.textContent=m?(m.bad.length?'⚠️ Okuma şüpheli (kontrol hanesi tutmuyor). Satırları görüntüye bakarak düzeltin.':'Okundu. Satırları görüntüyle kontrol edin.'):'MRZ bulunamadı. Elle girin veya daha net görüntü seçin.'}catch(x){S.textContent=x.message}draw()}}
  draw();
 }
 (()=>{const b=document.createElement('button');b.type='button';b.className='tile wide';b.style.setProperty('--c','#1e3a8a');b.innerHTML='<i>🪪</i><span>MRZ karşılaştırma (pasaport / vize)</span>';b.onclick=mrzCompare;$x('homeTiles').prepend(b)})();
