@@ -2826,5 +2826,70 @@ document.addEventListener('click',e=>{if(!e.target.matches('img.xfs'))return;con
   setInterval(() => { pollSupabaseAndRender(false).catch(() => {}); }, 5000);
 })();
 </script>
+<style>
+.xbox.wide{width:min(1100px,100%)}
+.mc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:.8rem;align-items:start}
+.mc-in,.mc-card{border:2px solid var(--border);border-radius:12px;padding:.8rem;display:flex;flex-direction:column;gap:.45rem;min-width:0}
+.mc-card{border-color:var(--primary)}.mc-card.visa{border-color:var(--success)}
+.mc-head{font-weight:800}.mc-note{font-size:.8rem;color:var(--text-muted)}
+.mc-row{display:flex;justify-content:space-between;gap:.6rem;padding:.3rem .4rem;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.mc-row.bad{background:var(--danger-soft);border:2px solid var(--danger);border-radius:6px}
+.mc-card pre{overflow-x:auto;font-size:.72rem}.mc-card img{width:100%;border-radius:8px}
+.mc-in textarea,#swM{width:100%;font-family:monospace;padding:.5rem;background:var(--surface-2);color:var(--text);border-radius:8px}
+.saw-title{letter-spacing:.06em;color:var(--primary)}.saw-btn{min-height:52px;justify-content:center;font-weight:800;border:2px solid var(--primary)}
+.saw-img{max-width:180px;border-radius:8px;border:2px solid var(--border);align-self:center}
+#swO{display:flex;flex-direction:column}
+</style>
+<script>
+/* ===== MRZ ortak ===== */
+const mrzCd=s=>[...s].reduce((n,c,i)=>n+(c==='<'?0:/\d/.test(c)?+c:c.charCodeAt(0)-55)*[7,3,1][i%3],0)%10;
+function mrzParse(text){
+ const L=String(text).toUpperCase().replace(/«/g,'<<').split(/\n/).map(x=>x.replace(/\s/g,'')).filter(x=>x.length>=30&&x.includes('<')||x.length>=36);
+ const a0=L[L.length-2],b0=L[L.length-1];if(!a0||!b0||!/^[PV]/.test(a0))return null;
+ const len=a0.length<=38&&b0.length<=38?36:44,a=a0.padEnd(len,'<').slice(0,len),b=b0.padEnd(len,'<').slice(0,len),clean=s=>s.replace(/</g,' ').trim();
+ const [sur,...giv]=a.slice(5).split('<<'),visa=a[0]==='V',bad=[];
+ const chk=(ad,v,d)=>{if(String(mrzCd(v))!==d)bad.push(ad)};
+ chk('Belge no',b.slice(0,9),b[9]);chk('Doğum tarihi',b.slice(13,19),b[19]);chk('Geçerlilik sonu',b.slice(21,27),b[27]);
+ if(!visa&&len===44)chk('Genel kontrol hanesi',b.slice(0,10)+b.slice(13,20)+b.slice(21,43),b[43]);
+ return{visa,lines:[a,b],type:clean(a.slice(0,2)),country:clean(a.slice(2,5)),surname:clean(sur),given:clean(giv.join(' ')),number:b.slice(0,9).replace(/</g,''),nat:clean(b.slice(10,13)),dob:b.slice(13,19),sex:b[20]==='<'?'X':b[20],exp:b.slice(21,27),full:!a.endsWith('<'),bad}
+}
+function mrzDate(v,dob){if(!/^\d{6}$/.test(v||''))return'?';const now=new Date().getFullYear()%100,y=(dob&&+v.slice(0,2)>now?'19':'20')+v.slice(0,2);return`${v.slice(4)}.${v.slice(2,4)}.${y}`}
+const MRZ_FIELDS=[['surname','Soyadı'],['given','Adı'],['number','Belge no'],['nat','Uyruk'],['dob','Doğum tarihi'],['sex','Cinsiyet'],['exp','Geçerlilik sonu'],['country','Veren ülke']];
+const mrzShow=(m,k)=>k==='dob'?mrzDate(m.dob,true):k==='exp'?mrzDate(m.exp):m[k]||'—';
+/* ===== PC: MRZ görüntü karşılaştırma ===== */
+let ocrLib;
+const loadOcr=()=>ocrLib||(ocrLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=()=>{ocrLib=null;no(new Error('OCR kütüphanesi indirilemedi (internet gerekli)'))};document.head.append(s)}));
+async function ocrMrz(file,status){
+ const T=await loadOcr(),img=await createImageBitmap(file),w=await T.createWorker('eng');
+ try{await w.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<',tessedit_pageseg_mode:'6'});
+  let last='';for(const part of[.3,.45,1]){status('Görüntü okunuyor...');const c=document.createElement('canvas'),sh=img.height*part,k=1800/img.width;c.width=1800;c.height=sh*k;const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.4)';g.drawImage(img,0,img.height-sh,img.width,sh,0,0,c.width,c.height);
+   last=(await w.recognize(c)).data.text;const m=mrzParse(last);if(m&&!m.bad.length)break}
+  return last}finally{await w.terminate()}
+}
+function mrzCompare(){
+ const box=(k,t)=>`<div class="mc-in"><h4>${t}</h4><label>Belge görüntüsü seçin<input type="file" accept="image/*" id="f${k}"></label><div id="s${k}" class="mc-note"></div><label>MRZ (2 satır; düzeltebilir veya MRZ okuyucudan girebilirsiniz)<textarea id="t${k}" rows="3" spellcheck="false"></textarea></label></div>`;
+ pop('🪪 MRZ karşılaştırma',`<div class="mc-grid">${box('P','Pasaport')}${box('V','Schengen vizesi')}</div><div class="mc-grid" id="mcOut"></div><div id="mcRes"></div>`).querySelector('.xbox').classList.add('wide');
+ const url={},draw=()=>{
+  const P=mrzParse($x('tP').value),V=mrzParse($x('tV').value),msg=[],diff=new Set();
+  if(P&&P.visa)msg.push('Pasaport alanına vize MRZ girilmiş.');if(V&&!V.visa)msg.push('Vize alanına pasaport MRZ girilmiş.');
+  if(P&&V&&!P.visa&&V.visa){
+   for(const k of['surname','given','nat','dob','sex']){let a=P[k],b=V[k];if((k==='given'||k==='surname')&&(P.full||V.full)){const n=Math.min(a.length,b.length);a=a.slice(0,n);b=b.slice(0,n)}if(a!==b)diff.add(k)}
+   diff.forEach(k=>msg.push('Uyuşmuyor: '+MRZ_FIELDS.find(f=>f[0]===k)[1]));
+   const ve=Date.parse('20'+V.exp.replace(/(..)(..)(..)/,'$1-$2-$3')),pe=new Date('20'+P.exp.replace(/(..)(..)(..)/,'$1-$2-$3'));pe.setMonth(pe.getMonth()-3);
+   if(pe<ve){diff.add('exp');msg.push('Pasaport, vize bitişinden sonra 3 ay geçerli görünmüyor; elle kontrol edin.')}
+  }
+  const card=(m,k,t)=>{if(!m)return $x('t'+k).value.trim()?`<div class="mc-card"><b>${t}: MRZ okunamadı</b></div>`:'';
+   return`<div class="mc-card ${m.visa?'visa':''}"><div class="mc-head">${m.visa?'VİZE':'PASAPORT'} • MRZ verisi, gerçek belge değildir</div>${MRZ_FIELDS.map(([f,n])=>`<div class="mc-row ${diff.has(f)||m.bad.includes(n)?'bad':''}"><span>${n}</span><b>${escapeHtml(mrzShow(m,f))}${m.bad.includes(n)?' ⚠️ kontrol hanesi hatalı':''}</b></div>`).join('')}<pre>${escapeHtml(m.lines.join('\n'))}</pre>${url[k]?`<img class="xfs" src="${url[k]}" alt="Yüklenen görüntü">`:''}</div>`};
+  $x('mcOut').innerHTML=card(P,'P','Pasaport')+card(V,'V','Vize');
+  for(const[m,t]of[[P,'Pasaport'],[V,'Vize']])if(m&&m.bad.length)msg.push(`${t} kontrol hanesi hatalı: ${m.bad.join(', ')}`);
+  const stolen=V&&findSerial(V.number,APP_DATA.alerts.stolenSerials);if(stolen&&stolen.hits.length)msg.push('⛔ Vize numarası ÇALINTI LİSTESİNDE');
+  const R=$x('mcRes');R.className=msg.length?'xno':P&&V?'xok':'';
+  R.innerHTML=msg.length?msg.map(escapeHtml).join('<br>'):P&&V?'Karşılaştırılan MRZ alanları uyuşuyor. Basılı bilgileri ve fotoğrafı görüntüden ayrıca kontrol edin.':'Karşılaştırma için iki belgeyi de girin.';
+ };
+ for(const k of['P','V']){$x('t'+k).oninput=draw;$x('f'+k).onchange=async e=>{const f=e.target.files[0],S=$x('s'+k);if(!f)return;url[k]=URL.createObjectURL(f);try{const t=await ocrMrz(f,x=>S.textContent=x),m=mrzParse(t);$x('t'+k).value=m?m.lines.join('\n'):t.trim();S.textContent=m?'Okundu. Satırları görüntüyle kontrol edin.':'MRZ bulunamadı. Elle girin veya daha net görüntü seçin.'}catch(x){S.textContent=x.message}draw()}}
+ draw();
+}
+(()=>{const b=document.createElement('button');b.type='button';b.className='tile wide';b.style.setProperty('--c','#1e3a8a');b.innerHTML='<i>🪪</i><span>MRZ karşılaştırma (pasaport / vize)</span>';b.onclick=mrzCompare;$x('homeTiles').prepend(b)})();
+</script>
 </body>
 </html>

@@ -2838,5 +2838,81 @@ document.addEventListener('click',e=>{if(!e.target.matches('img.xfs'))return;con
   setInterval(() => { pollSupabaseAndRender(false).catch(() => {}); }, 5000);
 })();
 </script>
+<style>
+.xbox.wide{width:min(1100px,100%)}
+.mc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:.8rem;align-items:start}
+.mc-in,.mc-card{border:2px solid var(--border);border-radius:12px;padding:.8rem;display:flex;flex-direction:column;gap:.45rem;min-width:0}
+.mc-card{border-color:var(--primary)}.mc-card.visa{border-color:var(--success)}
+.mc-head{font-weight:800}.mc-note{font-size:.8rem;color:var(--text-muted)}
+.mc-row{display:flex;justify-content:space-between;gap:.6rem;padding:.3rem .4rem;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.mc-row.bad{background:var(--danger-soft);border:2px solid var(--danger);border-radius:6px}
+.mc-card pre{overflow-x:auto;font-size:.72rem}.mc-card img{width:100%;border-radius:8px}
+.mc-in textarea,#swM{width:100%;font-family:monospace;padding:.5rem;background:var(--surface-2);color:var(--text);border-radius:8px}
+.saw-title{letter-spacing:.06em;color:var(--primary)}.saw-btn{min-height:52px;justify-content:center;font-weight:800;border:2px solid var(--primary)}
+.saw-img{max-width:180px;border-radius:8px;border:2px solid var(--border);align-self:center}
+#swO{display:flex;flex-direction:column}
+</style>
+<script>
+/* ===== MRZ ortak ===== */
+const mrzCd=s=>[...s].reduce((n,c,i)=>n+(c==='<'?0:/\d/.test(c)?+c:c.charCodeAt(0)-55)*[7,3,1][i%3],0)%10;
+function mrzParse(text){
+ const L=String(text).toUpperCase().replace(/«/g,'<<').split(/\n/).map(x=>x.replace(/\s/g,'')).filter(x=>x.length>=30&&x.includes('<')||x.length>=36);
+ const a0=L[L.length-2],b0=L[L.length-1];if(!a0||!b0||!/^[PV]/.test(a0))return null;
+ const len=a0.length<=38&&b0.length<=38?36:44,a=a0.padEnd(len,'<').slice(0,len),b=b0.padEnd(len,'<').slice(0,len),clean=s=>s.replace(/</g,' ').trim();
+ const [sur,...giv]=a.slice(5).split('<<'),visa=a[0]==='V',bad=[];
+ const chk=(ad,v,d)=>{if(String(mrzCd(v))!==d)bad.push(ad)};
+ chk('Belge no',b.slice(0,9),b[9]);chk('Doğum tarihi',b.slice(13,19),b[19]);chk('Geçerlilik sonu',b.slice(21,27),b[27]);
+ if(!visa&&len===44)chk('Genel kontrol hanesi',b.slice(0,10)+b.slice(13,20)+b.slice(21,43),b[43]);
+ return{visa,lines:[a,b],type:clean(a.slice(0,2)),country:clean(a.slice(2,5)),surname:clean(sur),given:clean(giv.join(' ')),number:b.slice(0,9).replace(/</g,''),nat:clean(b.slice(10,13)),dob:b.slice(13,19),sex:b[20]==='<'?'X':b[20],exp:b.slice(21,27),full:!a.endsWith('<'),bad}
+}
+function mrzDate(v,dob){if(!/^\d{6}$/.test(v||''))return'?';const now=new Date().getFullYear()%100,y=(dob&&+v.slice(0,2)>now?'19':'20')+v.slice(0,2);return`${v.slice(4)}.${v.slice(2,4)}.${y}`}
+const MRZ_FIELDS=[['surname','Soyadı'],['given','Adı'],['number','Belge no'],['nat','Uyruk'],['dob','Doğum tarihi'],['sex','Cinsiyet'],['exp','Geçerlilik sonu'],['country','Veren ülke']];
+const mrzShow=(m,k)=>k==='dob'?mrzDate(m.dob,true):k==='exp'?mrzDate(m.exp):m[k]||'—';
+/* ===== Mobil: harici linkler tarayıcıda ===== */
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="http"]');if(!a)return;e.stopPropagation();if(window.SawNative){e.preventDefault();window.SawNative.openUrl(a.href)}},true);
+/* ===== SAWVISA SCANNER ===== */
+let saw=null,sawTimer=0;
+const yymmdd=v=>v.replace(/-/g,'').slice(2);
+function sawMsg(cls,t){const R=$x('swR');if(R){R.className=cls;R.textContent=t}}
+function sawFill(text){const m=mrzParse(text);if(!m){sawMsg('xno','MRZ okunamadı. İki satırı tam girin.');return}
+ saw=m;$x('swN').value=m.number;const iso=(v,dob)=>mrzDate(v,dob).split('.').reverse().join('-');$x('swD').value=iso(m.dob,true);$x('swE').value=iso(m.exp);
+ sawMsg(m.bad.length?'xno':'',m.bad.length?'Kontrol hanesi hatalı: '+m.bad.join(', '):'MRZ alındı. Şimdi çipi okutun.')}
+function sawScanner(){saw=null;
+ pop('<span class="saw-title">SAWVISA SCANNER</span>',`<button class="btn saw-btn" id="swC">📷 1. MRZ oku (kamera)</button><label>veya MRZ satırları<textarea id="swM" rows="3" spellcheck="false"></textarea></label><label>Belge no<input id="swN" autocomplete="off"></label><label>Doğum tarihi<input type="date" id="swD"></label><label>Geçerlilik sonu<input type="date" id="swE"></label><button class="btn saw-btn" id="swB">📶 2. Çipi oku (NFC)</button><div id="swR"></div><div id="swO"></div>`);
+ $x('swM').oninput=e=>{if(mrzParse(e.target.value))sawFill(e.target.value)};
+ $x('swC').onclick=()=>window.AndroidScanner?window.AndroidScanner.scan():sawMsg('xno','Kamera bağlantısı bu APK’da yok. MRZ’yi elle girin.');
+ $x('swB').onclick=()=>{const n=$x('swN').value.trim().toUpperCase(),d=$x('swD').value,e=$x('swE').value;$x('swO').innerHTML='';
+  if(!n||!d||!e)return sawMsg('xno','Belge no ve iki tarihi girin.');
+  if(!window.SawNative)return sawMsg('xno','Çip okuma yalnızca SawNative kodu eklenmiş APK’da çalışır.');
+  sawMsg('','Telefonun arkasını belgenin çipine dayayın ve sabit tutun...');clearTimeout(sawTimer);
+  sawTimer=setTimeout(()=>{window.SawNative.cancel();sawMsg('xno','ÇİP ALGILANAMADI: çip arızalı veya belge çipsiz olabilir. Konumu değiştirip bir kez daha deneyin.')},30000);
+  window.SawNative.read(n.replace(/</g,''),yymmdd(d),yymmdd(e))};
+}
+window.onChipStatus=t=>{clearTimeout(sawTimer);sawMsg('',t)};
+window.onChipResult=r=>{clearTimeout(sawTimer);if(!$x('swR'))return;
+ if(!r.ok)return sawMsg('xno',{nfc:'NFC kapalı veya cihazda yok.',auth:'Çip açılamadı: belge no ve tarihleri kontrol edin. Bilgiler doğruysa MRZ ile çip UYUŞMUYOR olabilir.',lost:'Bağlantı koptu. Tekrar okutun.',fault:'ÇİP ARIZASI: çip okunamadı.'}[r.error]||r.error);
+ const c=mrzParse(r.mrz),typed={number:$x('swN').value.trim().toUpperCase().replace(/</g,''),dob:yymmdd($x('swD').value),exp:yymmdd($x('swE').value)};
+ if(!c)return sawMsg('xno','ÇİP ARIZASI: çipteki MRZ çözümlenemedi.');
+ const ref=saw&&saw.number===typed.number?saw:typed;
+ const diff=MRZ_FIELDS.filter(([k])=>ref[k]!==undefined&&ref[k]!==c[k]).map(x=>x[1]),ok=!diff.length&&!(saw&&saw.bad.length)&&r.integrity!=='HATALI';
+ const rows=[...MRZ_FIELDS.map(([k,n])=>[n,mrzShow(c,k)]),...Object.entries(r.extra||{}),['Veri bütünlüğü (hash)',r.integrity],['Sertifika imzası','Doğrulanmadı']];
+ sawMsg(ok?'xok':'xno',ok?'UYGUN: MRZ ile çip uyuşuyor.':diff.length?'MRZ UYUŞMUYOR: '+diff.join(', '):r.integrity==='HATALI'?'ÇİP VERİSİ BOZUK veya DEĞİŞTİRİLMİŞ.':'MRZ kontrol hanesi hatalı.');
+ const img=(s,a)=>s?`<img src="${s}" alt="${a}" class="saw-img">`:'';
+ $x('swO').innerHTML=img(r.face,'Çipteki fotoğraf')+img(r.signature,'İmza')+rows.map(([n,v])=>`<div class="mc-row"><span>${escapeHtml(n)}</span><b>${escapeHtml(v)}</b></div>`).join('');
+ if(ok)sawSave(rows,r.face,c.number).catch(()=>sawMsg('xno','Sonuç uygun ancak PNG kaydedilemedi.'));
+};
+async function sawSave(rows,face,no){
+ const c=document.createElement('canvas');c.width=1080;c.height=Math.max(900,560+rows.length*74);const g=c.getContext('2d');
+ g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#1e3a8a';g.fillRect(0,0,c.width,140);g.fillStyle='#fff';g.font='bold 56px sans-serif';g.fillText('SAWVISA SCANNER',40,90);
+ g.fillStyle='#047857';g.font='bold 36px sans-serif';g.fillText('MRZ ile çip uyuşuyor',40,200);g.fillStyle='#475569';g.font='28px sans-serif';g.fillText(new Date().toLocaleString('tr-TR'),40,245);
+ let y=290;if(face){const i=new Image();i.src=face;await i.decode();const w=240,h=w*i.height/i.width;g.drawImage(i,40,y,w,h);y+=h+30}
+ for(const[n,v]of rows){g.fillStyle='#475569';g.font='26px sans-serif';g.fillText(n,40,y+26);g.fillStyle='#0f172a';g.font='bold 30px sans-serif';g.fillText(String(v),420,y+26,620);y+=56}
+ const out=document.createElement('canvas');out.width=1080;out.height=y+40;out.getContext('2d').drawImage(c,0,0);
+ window.SawNative.savePng(out.toDataURL('image/png'),`SAWVISA_${no}_${Date.now()}.png`);
+}
+window.onPngSaved=ok=>{const R=$x('swR');if(R)R.textContent+=ok?' • PNG kaydedildi (Resimler/SawVisa).':' • PNG KAYDEDİLEMEDİ.'};
+const sawOld=window.onScanResult;window.onScanResult=t=>{if($x('swM')){$x('swM').value=t;sawFill(t)}else if(sawOld)sawOld(t)};
+(()=>{const b=document.createElement('button');b.type='button';b.className='tile wide';b.style.setProperty('--c','linear-gradient(135deg,#0f172a,#1d4ed8)');b.innerHTML='<i>🛂</i><span>SAWVISA SCANNER</span>';b.onclick=sawScanner;$x('homeTiles').prepend(b)})();
+</script>
 </body>
 </html>
