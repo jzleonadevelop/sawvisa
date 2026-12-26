@@ -1965,7 +1965,7 @@ function openModal(iata) {
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
           <input type="text" id="passportEditInput" value="${escapeHtml(d.passport)}" style="flex:1;min-width:190px;padding:0.45rem 0.65rem;border-radius:8px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);">
-          <button type="button" class="btn" style="background:var(--success);color:#fff;border-color:var(--success);" onclick="updatePassportInSupabase()">🔄 Pasaport Güncelle</button>
+          <button type="button" class="btn" style="background:var(--success);color:#fff;border-color:var(--success);" onclick="updatePassportInSupabase()">🔄 Pasaport Süresi Güncellemesi</button>
         </div>
       </div>
     </li>
@@ -2446,11 +2446,11 @@ function openUserEditorModal(row) {
   if (!isAdminRole()) return;
   editingUserOriginalId = row ? String(row.user_id) : null;
   const cols = ['user_id', 'user_pass', 'user_role', 'VP_point', 'offload', 'offload_normal', 'issue'];
-  document.getElementById('userEditorFields').innerHTML = cols.map(c => `
-    <label>${escapeHtml(USER_FIELD_LABELS[c] || c)}
-      <input type="${c === 'user_pass' ? 'password' : 'text'}" data-col="${c}" value="${escapeHtml(row ? (row[c] ?? '') : '')}" ${c === 'user_id' ? 'required' : ''}>
-    </label>
-  `).join('');
+  const opts={user_role:['ADMIN','MODERATOR','USER'],VP_point:['VP1','VP2','VP3','INT_BOARDING','DOM_BOARDING']};
+  document.getElementById('userEditorFields').innerHTML = cols.map(c => {const v=String(row?(row[c]??''):'');let f;
+    if(opts[c]){const l=v&&!opts[c].includes(v)?[v,...opts[c]]:opts[c];f=`<select data-col="${c}" ${c==='user_role'?'required':''} style="padding:.6rem;border-radius:8px;background:var(--surface-2);color:var(--text)"><option value="">Seçin</option>${l.map(o=>`<option ${o===v?'selected':''}>${escapeHtml(o)}</option>`).join('')}</select>`}
+    else f=`<input type="${c==='user_pass'?'password':'text'}" data-col="${c}" value="${escapeHtml(v)}" ${c==='user_id'?'required':''}>`;
+    return `<label>${escapeHtml(USER_FIELD_LABELS[c]||c)}${f}</label>`}).join('');
   document.getElementById('userEditorBackdrop').classList.add('open');
 }
 function closeUserEditorModal() { document.getElementById('userEditorBackdrop').classList.remove('open'); editingUserOriginalId = null; }
@@ -2921,6 +2921,45 @@ function mrzCompare(){
  draw();
 }
 (()=>{const b=document.createElement('button');b.type='button';b.className='tile wide';b.style.setProperty('--c','#1e3a8a');b.innerHTML='<i>🪪</i><span>MRZ karşılaştırma (pasaport / vize)</span>';b.onclick=mrzCompare;$x('homeTiles').prepend(b)})();
+</script>
+<style>.vc,.png-box,#bpR,#vsR{display:flex;flex-direction:column;gap:.5rem}.vc img{width:100%;border-radius:8px}.vc img[hidden]{display:none}</style>
+<script>
+/* ===== v4: ortak PNG, biniş kartı ===== */
+async function pngSave(title,ok,head,rows,imgs=[],status){
+ const load=async s=>{const i=new Image();i.src=s;await i.decode();return i};
+ const P=await Promise.all(imgs.filter(Boolean).map(load)),size=i=>{const w=Math.min(1000,Math.max(240,i.width)),h=w*i.height/i.width;return[w,h]};
+ const c=document.createElement('canvas');c.width=1080;c.height=300+rows.length*56+P.reduce((n,i)=>n+size(i)[1]+30,0);const g=c.getContext('2d');
+ g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#1e3a8a';g.fillRect(0,0,1080,140);g.fillStyle='#fff';g.font='bold 48px sans-serif';g.fillText(title,40,88,1000);
+ g.fillStyle=ok?'#047857':'#b91c1c';g.font='bold 34px sans-serif';g.fillText(head,40,198,1000);g.fillStyle='#475569';g.font='28px sans-serif';g.fillText(new Date().toLocaleString('tr-TR'),40,243);
+ let y=280;for(const[n,v]of rows){g.fillStyle='#475569';g.font='26px sans-serif';g.fillText(n,40,y+26,360);g.fillStyle='#0f172a';g.font='bold 30px sans-serif';g.fillText(String(v),420,y+26,620);y+=56}
+ for(const i of P){const[w,h]=size(i);g.drawImage(i,40,y,w,h);y+=h+30}
+ const url=c.toDataURL('image/png'),name=`SAWVISA_${Date.now()}.png`;window.pngStatus=status;
+ if(window.SawNative)window.SawNative.savePng(url,name);else{const a=document.createElement('a');a.href=url;a.download=name;a.click();if(status)status.textContent='PNG indirildi.'}
+}
+window.onPngSaved=ok=>{if(window.pngStatus)window.pngStatus.textContent=ok?'PNG kaydedildi (Resimler/SawVisa).':'PNG KAYDEDİLEMEDİ.'};
+function saveButton(box,fn){box.querySelector(':scope>.png-box')?.remove();const d=document.createElement('div');d.className='png-box';d.innerHTML='<button type="button" class="btn saw-btn">💾 Görüntü olarak kaydet</button><div></div>';d.firstChild.onclick=()=>fn(d.lastChild).catch(()=>d.lastChild.textContent='PNG KAYDEDİLEMEDİ.');box.append(d)}
+function bcbpParse(s){s=String(s).replace(/[\r\n]+$/,'');if(!/^M[1-4]/.test(s)||s.length<58)return null;const f=(a,b)=>s.slice(a,b).trim(),o={name:f(2,22),pnr:f(23,30),from:f(30,33),to:f(33,36),carrier:f(36,39),flight:f(39,44).replace(/^0+/,''),day:f(44,47),seat:f(48,52).replace(/^0+/,''),seq:f(52,57).replace(/^0+/,'')};return /^[A-Z]{3}$/.test(o.from)&&/^[A-Z]{3}$/.test(o.to)&&/^\d{3}$/.test(o.day)?o:null}
+let bpBusy=false,zx;
+async function bpCheck(raw){const R=$x('bpR');if(!R||bpBusy)return;R.innerHTML='';R.className='xno';
+ const b=bcbpParse(raw);if(!b){R.textContent='Geçerli bir biniş kartı (BCBP) okunamadı.';return}
+ if(!isLoggedIn()){R.textContent='Kayıt için önce kullanıcı girişi yapın.';return}
+ bpBusy=true;R.className='';R.textContent='Kontrol ediliyor...';
+ try{const r=await fetch(`${SUPABASE_URL}/rest/v1/rpc/bp_check`,{method:'POST',headers:sbHeaders(),body:JSON.stringify({p_user:currentSession.user_id,p:b})});if(!r.ok)throw new Error(await readSbError(r));
+  const x=await r.json(),at=new Date(x.checked_at).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),fresh=x.status==='new';
+  const head=fresh?`KAYDEDİLDİ: ${x.checked_by} kontrol etti (${at})`:`DAHA ÖNCE OKUTULDU: ${x.checked_by} kullanıcısı ${at} saatinde kontrol etti`;
+  const d=new Date(new Date().getFullYear(),0,+b.day),rows=[['Yolcu',b.name],['PNR',b.pnr],['Uçuş',`${b.carrier}${b.flight} ${b.from}-${b.to}`],['Tarih',d.toLocaleDateString('tr-TR')],['Koltuk / Sıra',`${b.seat} / ${b.seq}`]];
+  R.innerHTML=`<div class="${fresh?'xok':'xno'}">${escapeHtml(head)}</div>`+rows.map(([n,v])=>`<div class="mc-row"><span>${n}</span><b>${escapeHtml(v)}</b></div>`).join('');
+  saveButton(R,st=>pngSave('BİNİŞ KARTI KONTROLÜ',fresh,head,rows,[],st));
+ }catch(e){R.className='xno';R.textContent='KAYIT YAPILAMADI: '+e.message}finally{bpBusy=false}}
+window.onBoardingPass=bpCheck;
+async function bpImage(file){const R=$x('bpR');R.className='';R.textContent='Barkod aranıyor...';
+ try{await(zx||(zx=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=()=>{zx=null;no()};document.head.append(s)})));
+  const u=URL.createObjectURL(file),r=await new ZXing.BrowserMultiFormatReader(new Map([[ZXing.DecodeHintType.TRY_HARDER,true]])).decodeFromImageUrl(u);URL.revokeObjectURL(u);bpCheck(r.getText())}
+ catch(_){R.className='xno';R.textContent='Barkod okunamadı. Daha net bir görüntü seçin.'}}
+function boarding(){pop('🎫 Boarding Pass okuyucu',`${window.SawNative?.scanBoardingPass?'<button class="btn saw-btn" id="bpC">📷 Biniş kartını okut</button>':''}<label>Biniş kartı görüntüsü<input type="file" accept="image/*" id="bpF"></label><label>veya barkod okuyucu ile (Enter)<input id="bpT" autocomplete="off"></label><div id="bpR"></div>`);
+ if($x('bpC'))$x('bpC').onclick=()=>window.SawNative.scanBoardingPass();$x('bpF').onchange=e=>{if(e.target.files[0])bpImage(e.target.files[0]);e.target.value=''};$x('bpT').onkeydown=e=>{if(e.key==='Enter'){bpCheck(e.target.value);e.target.value=''}}}
+function tile(icon,label,color,fn){const b=document.createElement('button');b.type='button';b.className='tile wide';b.style.setProperty('--c',color);b.innerHTML=`<i>${icon}</i><span>${label}</span>`;b.onclick=fn;return b}
+$x('homeTiles').prepend(tile('🎫','Boarding Pass okuyucu','#155e75',boarding));
 </script>
 </body>
 </html>

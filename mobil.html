@@ -1965,7 +1965,7 @@ function openModal(iata) {
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
           <input type="text" id="passportEditInput" value="${escapeHtml(d.passport)}" style="flex:1;min-width:190px;padding:0.45rem 0.65rem;border-radius:8px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);">
-          <button type="button" class="btn" style="background:var(--success);color:#fff;border-color:var(--success);" onclick="updatePassportInSupabase()">🔄 Pasaport Güncelle</button>
+          <button type="button" class="btn" style="background:var(--success);color:#fff;border-color:var(--success);" onclick="updatePassportInSupabase()">🔄 Pasaport Süresi Güncellemesi</button>
         </div>
       </div>
     </li>
@@ -2446,11 +2446,11 @@ function openUserEditorModal(row) {
   if (!isAdminRole()) return;
   editingUserOriginalId = row ? String(row.user_id) : null;
   const cols = ['user_id', 'user_pass', 'user_role', 'VP_point', 'offload', 'offload_normal', 'issue'];
-  document.getElementById('userEditorFields').innerHTML = cols.map(c => `
-    <label>${escapeHtml(USER_FIELD_LABELS[c] || c)}
-      <input type="${c === 'user_pass' ? 'password' : 'text'}" data-col="${c}" value="${escapeHtml(row ? (row[c] ?? '') : '')}" ${c === 'user_id' ? 'required' : ''}>
-    </label>
-  `).join('');
+  const opts={user_role:['ADMIN','MODERATOR','USER'],VP_point:['VP1','VP2','VP3','INT_BOARDING','DOM_BOARDING']};
+  document.getElementById('userEditorFields').innerHTML = cols.map(c => {const v=String(row?(row[c]??''):'');let f;
+    if(opts[c]){const l=v&&!opts[c].includes(v)?[v,...opts[c]]:opts[c];f=`<select data-col="${c}" ${c==='user_role'?'required':''} style="padding:.6rem;border-radius:8px;background:var(--surface-2);color:var(--text)"><option value="">Seçin</option>${l.map(o=>`<option ${o===v?'selected':''}>${escapeHtml(o)}</option>`).join('')}</select>`}
+    else f=`<input type="${c==='user_pass'?'password':'text'}" data-col="${c}" value="${escapeHtml(v)}" ${c==='user_id'?'required':''}>`;
+    return `<label>${escapeHtml(USER_FIELD_LABELS[c]||c)}${f}</label>`}).join('');
   document.getElementById('userEditorBackdrop').classList.add('open');
 }
 function closeUserEditorModal() { document.getElementById('userEditorBackdrop').classList.remove('open'); editingUserOriginalId = null; }
@@ -2788,7 +2788,7 @@ function readMrz(text){const R=$x('cR');if(!R)return;const L=String(text).toUppe
  const no=b.slice(0,9).replace(/</g,''),date=`20${e.slice(0,2)}-${e.slice(2,4)}-${e.slice(4)}`,f=findSerial(no,APP_DATA.alerts.stolenSerials),n=APP_DATA.alerts.stolenSerials.length;
  const chk=!n?'⚠️ Çalıntı listesi yüklenemedi, kontrol YAPILAMADI.':!f?'⚠️ Numara listede otomatik aranamadı, elle kontrol edin.':f.hits.length?'⛔ ÇALINTI LİSTESİNDE':`Listede eşleşme yok${f.unread.length?' (okunamayan kayıtları elle kontrol edin)':''}.`;
  const vize=a[0]==='V';if(!vize&&$x('pE')){$x('pE').value=date;$x('pB').click()}
- R.className=f&&f.hits.length?'xno':'';R.innerHTML=`${vize?'Vize':'Pasaport'} no: ${escapeHtml(no)}<br>${vize?'Vize':'Pasaport'} bitiş: ${date.split('-').reverse().join('.')}${vize?' (pasaport süresi değildir)':''}<br>${chk}`}
+ R.className=f&&f.hits.length?'xno':'';R.innerHTML=`${vize?'Vize':'Pasaport'} no: ${escapeHtml(no)}<br>${vize?'Vize':'Pasaport'} bitiş: ${date.split('-').reverse().join('.')}<br>${chk}`}
 window.onScanResult=readMrz;
 function bindScan(){$x('cP').onclick=()=>readMrz($x('cT').value);$x('cB').onclick=()=>{if(window.AndroidScanner)window.AndroidScanner.scan();else $x('cR').textContent='Bu cihazda desteklenmiyor. Metni yapıştırma yolunu kullanın.'}}
 /* marka adlarını yalnızca ekranda gizle (veriye dokunmaz) */
@@ -2878,7 +2878,7 @@ function sawFill(text){const m=mrzParse(text);if(!m){sawMsg('xno','MRZ okunamad�
  saw=m;$x('swN').value=m.number;const iso=(v,dob)=>mrzDate(v,dob).split('.').reverse().join('-');$x('swD').value=iso(m.dob,true);$x('swE').value=iso(m.exp);
  sawMsg(m.bad.length?'xno':'',m.bad.length?'Kontrol hanesi hatalı: '+m.bad.join(', '):'MRZ alındı. Şimdi çipi okutun.')}
 function sawScanner(){saw=null;
- pop('<span class="saw-title">SAWVISA SCANNER</span>',`<button class="btn saw-btn" id="swC">📷 1. MRZ oku (kamera)</button><label>veya MRZ satırları<textarea id="swM" rows="3" spellcheck="false"></textarea></label><label>Belge no<input id="swN" autocomplete="off"></label><label>Doğum tarihi<input type="date" id="swD"></label><label>Geçerlilik sonu<input type="date" id="swE"></label><button class="btn saw-btn" id="swB">📶 2. Çipi oku (NFC)</button><div id="swR"></div><div id="swO"></div>`);
+ pop('<span class="saw-title">SAWVISA SCANNER (PASSPORT)</span>',`<button class="btn saw-btn" id="swC">📷 1. MRZ oku (kamera)</button><label>veya MRZ satırları<textarea id="swM" rows="3" spellcheck="false"></textarea></label><label>Belge no<input id="swN" autocomplete="off"></label><label>Doğum tarihi<input type="date" id="swD"></label><label>Geçerlilik sonu<input type="date" id="swE"></label><button class="btn saw-btn" id="swB">📶 2. Çipi oku (NFC)</button><div id="swR"></div><div id="swO"></div>`);
  $x('swM').oninput=e=>{if(mrzParse(e.target.value))sawFill(e.target.value)};
  $x('swC').onclick=()=>window.AndroidScanner?window.AndroidScanner.scan():sawMsg('xno','Kamera bağlantısı bu APK’da yok. MRZ’yi elle girin.');
  $x('swB').onclick=()=>{const n=$x('swN').value.trim().toUpperCase(),d=$x('swD').value,e=$x('swE').value;$x('swO').innerHTML='';
@@ -2899,20 +2899,118 @@ window.onChipResult=r=>{clearTimeout(sawTimer);if(!$x('swR'))return;
  sawMsg(ok?'xok':'xno',ok?'UYGUN: MRZ ile çip uyuşuyor.':diff.length?'MRZ UYUŞMUYOR: '+diff.join(', '):r.integrity==='HATALI'?'ÇİP VERİSİ BOZUK veya DEĞİŞTİRİLMİŞ.':'MRZ kontrol hanesi hatalı.');
  const img=(s,a)=>s?`<img src="${s}" alt="${a}" class="saw-img">`:'';
  $x('swO').innerHTML=img(r.face,'Çipteki fotoğraf')+img(r.signature,'İmza')+rows.map(([n,v])=>`<div class="mc-row"><span>${escapeHtml(n)}</span><b>${escapeHtml(v)}</b></div>`).join('');
- if(ok)sawSave(rows,r.face,c.number).catch(()=>sawMsg('xno','Sonuç uygun ancak PNG kaydedilemedi.'));
+ const head=$x('swR').textContent;saveButton($x('swO'),st=>pngSave('SAWVISA SCANNER (PASSPORT)',ok,head,rows,[r.face],st));
 };
-async function sawSave(rows,face,no){
- const c=document.createElement('canvas');c.width=1080;c.height=Math.max(900,560+rows.length*74);const g=c.getContext('2d');
- g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#1e3a8a';g.fillRect(0,0,c.width,140);g.fillStyle='#fff';g.font='bold 56px sans-serif';g.fillText('SAWVISA SCANNER',40,90);
- g.fillStyle='#047857';g.font='bold 36px sans-serif';g.fillText('MRZ ile çip uyuşuyor',40,200);g.fillStyle='#475569';g.font='28px sans-serif';g.fillText(new Date().toLocaleString('tr-TR'),40,245);
- let y=290;if(face){const i=new Image();i.src=face;await i.decode();const w=240,h=w*i.height/i.width;g.drawImage(i,40,y,w,h);y+=h+30}
- for(const[n,v]of rows){g.fillStyle='#475569';g.font='26px sans-serif';g.fillText(n,40,y+26);g.fillStyle='#0f172a';g.font='bold 30px sans-serif';g.fillText(String(v),420,y+26,620);y+=56}
- const out=document.createElement('canvas');out.width=1080;out.height=y+40;out.getContext('2d').drawImage(c,0,0);
- window.SawNative.savePng(out.toDataURL('image/png'),`SAWVISA_${no}_${Date.now()}.png`);
+(()=>{const b=document.createElement('button');b.type='button';b.className='tile wide';b.style.setProperty('--c','linear-gradient(135deg,#0f172a,#1d4ed8)');b.innerHTML='<i>🛂</i><span>SAWVISA SCANNER (PASSPORT)</span>';b.onclick=sawScanner;$x('homeTiles').prepend(b)})();
+</script>
+<style>.vc,.png-box,#bpR,#vsR{display:flex;flex-direction:column;gap:.5rem}.vc img{width:100%;border-radius:8px}.vc img[hidden]{display:none}</style>
+<script>
+let ocrLib;
+const loadOcr=()=>ocrLib||(ocrLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=()=>{ocrLib=null;no(new Error('OCR kütüphanesi indirilemedi (internet gerekli)'))};document.head.append(s)}));
+function ocrFix(a,b){
+ const L=x=>x.replace(/[01258]/g,c=>({0:'O',1:'I',2:'Z',5:'S',8:'B'})[c]),D=x=>x.replace(/[OQDISBZ]/g,c=>({O:'0',Q:'0',D:'0',I:'1',S:'5',B:'8',Z:'2'})[c]);
+ const len=b.length<=38?36:44;
+ a=(a.slice(0,2)+L(a.slice(2))).replace(/<<<.*$/,'').slice(0,len).padEnd(len,'<');
+ b=b.slice(0,len).padEnd(len,'<');
+ for(const[i,j,f]of[[9,10,D],[10,13,L],[13,20,D],[21,28,D]])b=b.slice(0,i)+f(b.slice(i,j))+b.slice(j);
+ if(len===44){const k=b.slice(28,42).indexOf('<<<');if(k>=0)b=b.slice(0,28+k)+'<'.repeat(14-k)+b.slice(42)}
+ return a+'\n'+b}
+/* Gölge ve renkli zemin için yerel eşikleme */
+function binarize(c){const g=c.getContext('2d'),W=c.width,H=c.height,d=g.getImageData(0,0,W,H),p=d.data,S=new Float64Array((W+1)*(H+1)),r=Math.round(W/60);
+ for(let y=0;y<H;y++){let row=0;for(let x=0;x<W;x++){row+=p[(y*W+x)*4];S[(y+1)*(W+1)+x+1]=S[y*(W+1)+x+1]+row}}
+ const v=new Uint8ClampedArray(W*H);for(let y=0;y<H;y++){const y0=Math.max(0,y-r),y1=Math.min(H,y+r+1);for(let x=0;x<W;x++){const x0=Math.max(0,x-r),x1=Math.min(W,x+r+1),m=(S[y1*(W+1)+x1]-S[y0*(W+1)+x1]-S[y1*(W+1)+x0]+S[y0*(W+1)+x0])/((x1-x0)*(y1-y0));v[y*W+x]=p[(y*W+x)*4]<m*.85?0:255}}
+ for(let i=0;i<v.length;i++)p[i*4]=p[i*4+1]=p[i*4+2]=v[i];g.putImageData(d,0,0)}
+/* OCR metninde art arda gelen iki MRZ satırını bul */
+function mrzFind(text){
+ const L=String(text).toUpperCase().replace(/«/g,'<<').split('\n').map(x=>x.replace(/[^A-Z0-9<]/g,'')).filter(Boolean);
+ for(let i=0;i<L.length-1;i++){const m=L[i].match(/(P[<A-Z]|V[<NCD])[A-Z0]{3}[A-Z]*<.*$/);if(m&&m[0].length>=30&&L[i+1].length>=34){let best,score=99;for(let o=0;o<5&&L[i+1].length-o>=34;o++){const c=ocrFix(m[0],L[i+1].slice(o)),n=mrzParse(c).bad.length;if(n<score){best=c;score=n}}return best}}
+ return null}
+async function ocrMrz(file,status){
+ const T=await loadOcr(),img=await createImageBitmap(file),w=await T.createWorker('mrz',1,{langPath:'https://cdn.jsdelivr.net/gh/DoubangoTelecom/tesseractMRZ@1e7adfecda5f3c9ae1fb12cf6b4b8c3958c63e46/tessdata_best',gzip:false});
+ try{await w.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<',tessedit_pageseg_mode:'6'});
+  /* MRZ fotoğrafın neresinde olursa olsun: yatay şeritler halinde tara (alttan üste) */
+  const bands=[];for(const h of[.14,.22,.34])for(let y=1-h;y>-h/2;y-=h/2)bands.push([Math.max(0,y),h]);bands.push([0,1]);
+  let best1='',best2='',score=99,n=0;const names={};
+  let zoomed=false;for(let q=0;q<bands.length;q++){const[y,h]=bands[q];status(`MRZ aranıyor... (${++n}/${bands.length})`);
+   for(const[side,local]of[[0,true],[0,false]]){
+    const c=document.createElement('canvas'),sw=img.width*(1-2*side),sh=Math.min(img.height*h,img.height*(1-y)),k=1500/sw;c.width=1500;c.height=Math.round(sh*k);
+    const g=c.getContext('2d');g.filter='grayscale(1)';g.drawImage(img,img.width*side,img.height*y,sw,sh,0,0,c.width,c.height);if(local)binarize(c);
+    const found=mrzFind((await w.recognize(c)).data.text);if(!found)continue;
+    const[l1,l2]=found.split('\n'),bad=mrzParse(found).bad.length;if(bad<score){best2=l2;score=bad}
+    if(!bad&&!zoomed){zoomed=true;bands.splice(q+1,0,...[[-.03,.05],[0,.03],[-.02,0],[-.04,.04]].map(([a,b])=>[Math.max(0,y+a),h+b]))}
+    if(/^[PV][A-Z<][A-Z<]{3}[A-Z]+(<[A-Z]+)*<<[A-Z]+(<[A-Z]+)*<*$/.test(l1)){names[l1]=(names[l1]||0)+1;if(!best1||names[l1]>names[best1])best1=l1}
+    if(!score&&names[best1]>1)return best1+'\n'+best2;
+    if(!best1)names._=l1}}
+  return best2?(best1||names._)+'\n'+best2:''}finally{await w.terminate()}
 }
-window.onPngSaved=ok=>{const R=$x('swR');if(R)R.textContent+=ok?' • PNG kaydedildi (Resimler/SawVisa).':' • PNG KAYDEDİLEMEDİ.'};
-const sawOld=window.onScanResult;window.onScanResult=t=>{if($x('swM')){$x('swM').value=t;sawFill(t)}else if(sawOld)sawOld(t)};
-(()=>{const b=document.createElement('button');b.type='button';b.className='tile wide';b.style.setProperty('--c','linear-gradient(135deg,#0f172a,#1d4ed8)');b.innerHTML='<i>🛂</i><span>SAWVISA SCANNER</span>';b.onclick=sawScanner;$x('homeTiles').prepend(b)})();
+/* ===== v4: ortak PNG, biniş kartı ===== */
+async function pngSave(title,ok,head,rows,imgs=[],status){
+ const load=async s=>{const i=new Image();i.src=s;await i.decode();return i};
+ const P=await Promise.all(imgs.filter(Boolean).map(load)),size=i=>{const w=Math.min(1000,Math.max(240,i.width)),h=w*i.height/i.width;return[w,h]};
+ const c=document.createElement('canvas');c.width=1080;c.height=300+rows.length*56+P.reduce((n,i)=>n+size(i)[1]+30,0);const g=c.getContext('2d');
+ g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#1e3a8a';g.fillRect(0,0,1080,140);g.fillStyle='#fff';g.font='bold 48px sans-serif';g.fillText(title,40,88,1000);
+ g.fillStyle=ok?'#047857':'#b91c1c';g.font='bold 34px sans-serif';g.fillText(head,40,198,1000);g.fillStyle='#475569';g.font='28px sans-serif';g.fillText(new Date().toLocaleString('tr-TR'),40,243);
+ let y=280;for(const[n,v]of rows){g.fillStyle='#475569';g.font='26px sans-serif';g.fillText(n,40,y+26,360);g.fillStyle='#0f172a';g.font='bold 30px sans-serif';g.fillText(String(v),420,y+26,620);y+=56}
+ for(const i of P){const[w,h]=size(i);g.drawImage(i,40,y,w,h);y+=h+30}
+ const url=c.toDataURL('image/png'),name=`SAWVISA_${Date.now()}.png`;window.pngStatus=status;
+ if(window.SawNative)window.SawNative.savePng(url,name);else{const a=document.createElement('a');a.href=url;a.download=name;a.click();if(status)status.textContent='PNG indirildi.'}
+}
+window.onPngSaved=ok=>{if(window.pngStatus)window.pngStatus.textContent=ok?'PNG kaydedildi (Resimler/SawVisa).':'PNG KAYDEDİLEMEDİ.'};
+function saveButton(box,fn){box.querySelector(':scope>.png-box')?.remove();const d=document.createElement('div');d.className='png-box';d.innerHTML='<button type="button" class="btn saw-btn">💾 Görüntü olarak kaydet</button><div></div>';d.firstChild.onclick=()=>fn(d.lastChild).catch(()=>d.lastChild.textContent='PNG KAYDEDİLEMEDİ.');box.append(d)}
+function bcbpParse(s){s=String(s).replace(/[\r\n]+$/,'');if(!/^M[1-4]/.test(s)||s.length<58)return null;const f=(a,b)=>s.slice(a,b).trim(),o={name:f(2,22),pnr:f(23,30),from:f(30,33),to:f(33,36),carrier:f(36,39),flight:f(39,44).replace(/^0+/,''),day:f(44,47),seat:f(48,52).replace(/^0+/,''),seq:f(52,57).replace(/^0+/,'')};return /^[A-Z]{3}$/.test(o.from)&&/^[A-Z]{3}$/.test(o.to)&&/^\d{3}$/.test(o.day)?o:null}
+let bpBusy=false,zx;
+async function bpCheck(raw){const R=$x('bpR');if(!R||bpBusy)return;R.innerHTML='';R.className='xno';
+ const b=bcbpParse(raw);if(!b){R.textContent='Geçerli bir biniş kartı (BCBP) okunamadı.';return}
+ if(!isLoggedIn()){R.textContent='Kayıt için önce kullanıcı girişi yapın.';return}
+ bpBusy=true;R.className='';R.textContent='Kontrol ediliyor...';
+ try{const r=await fetch(`${SUPABASE_URL}/rest/v1/rpc/bp_check`,{method:'POST',headers:sbHeaders(),body:JSON.stringify({p_user:currentSession.user_id,p:b})});if(!r.ok)throw new Error(await readSbError(r));
+  const x=await r.json(),at=new Date(x.checked_at).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),fresh=x.status==='new';
+  const head=fresh?`KAYDEDİLDİ: ${x.checked_by} kontrol etti (${at})`:`DAHA ÖNCE OKUTULDU: ${x.checked_by} kullanıcısı ${at} saatinde kontrol etti`;
+  const d=new Date(new Date().getFullYear(),0,+b.day),rows=[['Yolcu',b.name],['PNR',b.pnr],['Uçuş',`${b.carrier}${b.flight} ${b.from}-${b.to}`],['Tarih',d.toLocaleDateString('tr-TR')],['Koltuk / Sıra',`${b.seat} / ${b.seq}`]];
+  R.innerHTML=`<div class="${fresh?'xok':'xno'}">${escapeHtml(head)}</div>`+rows.map(([n,v])=>`<div class="mc-row"><span>${n}</span><b>${escapeHtml(v)}</b></div>`).join('');
+  saveButton(R,st=>pngSave('BİNİŞ KARTI KONTROLÜ',fresh,head,rows,[],st));
+ }catch(e){R.className='xno';R.textContent='KAYIT YAPILAMADI: '+e.message}finally{bpBusy=false}}
+window.onBoardingPass=bpCheck;
+async function bpImage(file){const R=$x('bpR');R.className='';R.textContent='Barkod aranıyor...';
+ try{await(zx||(zx=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=()=>{zx=null;no()};document.head.append(s)})));
+  const u=URL.createObjectURL(file),r=await new ZXing.BrowserMultiFormatReader(new Map([[ZXing.DecodeHintType.TRY_HARDER,true]])).decodeFromImageUrl(u);URL.revokeObjectURL(u);bpCheck(r.getText())}
+ catch(_){R.className='xno';R.textContent='Barkod okunamadı. Daha net bir görüntü seçin.'}}
+function boarding(){pop('🎫 Boarding Pass okuyucu',`${window.SawNative?.scanBoardingPass?'<button class="btn saw-btn" id="bpC">📷 Biniş kartını okut</button>':''}<label>Biniş kartı görüntüsü<input type="file" accept="image/*" id="bpF"></label><label>veya barkod okuyucu ile (Enter)<input id="bpT" autocomplete="off"></label><div id="bpR"></div>`);
+ if($x('bpC'))$x('bpC').onclick=()=>window.SawNative.scanBoardingPass();$x('bpF').onchange=e=>{if(e.target.files[0])bpImage(e.target.files[0]);e.target.value=''};$x('bpT').onkeydown=e=>{if(e.key==='Enter'){bpCheck(e.target.value);e.target.value=''}}}
+function tile(icon,label,color,fn){const b=document.createElement('button');b.type='button';b.className='tile wide';b.style.setProperty('--c',color);b.innerHTML=`<i>${icon}</i><span>${label}</span>`;b.onclick=fn;return b}
+$x('homeTiles').prepend(tile('🎫','Boarding Pass okuyucu','#155e75',boarding));
+/* ===== v4 mobil: vize görüntü karşılaştırma ===== */
+async function fullText(file){const T=await loadOcr(),w=await T.createWorker('eng');try{return(await w.recognize(file)).data.text.toUpperCase()}finally{await w.terminate()}}
+const fileUrl=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
+function visaCompare(box,m,number,head,title){
+ box.querySelector(':scope>.vc')?.remove();const d=document.createElement('div');d.className='vc';d.innerHTML='<label>Çekilen Schengen vizesi görüntüsü<input type="file" accept="image/*"></label><div></div><img class="xfs" hidden alt="Vize görüntüsü"><div></div>';box.append(d);
+ const[,top,img,bottom]=d.children,base=m?MRZ_FIELDS.map(([k,n])=>[n,mrzShow(m,k)]):[['Vize no',number]];let run=0;
+ const done=(rows,ok,h,src)=>{top.innerHTML=base.map(([n,v])=>`<div class="mc-row"><span>${n}</span><b>${escapeHtml(v)}</b></div>`).join('');saveButton(d,st=>pngSave(title,ok,h,[...base,...rows],[src],st))};
+ done([],!/ÇALINTI LİSTESİNDE|YAPILAMADI|hatalı/i.test(head),head);
+ d.querySelector('input').onchange=async e=>{const f=e.target.files[0],id=++run;if(!f)return;bottom.className='';bottom.textContent='Görüntü okunuyor, bekleyin...';d.querySelector('.png-box')?.remove();
+  try{const src=await fileUrl(f);img.src=src;img.hidden=false;
+   const found=mrzParse(await ocrMrz(f,t=>bottom.textContent=t)),printed=(await fullText(f)).split('\n').filter(l=>!l.includes('<<')).join(' '),flat=printed.replace(/[^A-Z0-9]/g,'');if(id!==run)return;
+   const rows=[];let bad=false,unsure=false;
+   if(!found){unsure=true;rows.push(['Görüntüdeki MRZ','Okunamadı, gözle kontrol edin'])}else for(const[k,n]of MRZ_FIELDS){const a=m?m[k]:k==='number'?number.replace(/\s/g,'').toUpperCase():null;if(a===null)continue;if(a!==found[k]){bad=true;rows.push(['UYUŞMUYOR: '+n,`görüntüde ${mrzShow(found,k)}`])}}
+   const see=(n,ok)=>{if(!ok)unsure=true;rows.push(['Basılı '+n,ok?'✓ görüldü':'doğrulanamadı, gözle kontrol edin'])};
+   if(m){see('soyadı',flat.includes(m.surname.replace(/ /g,'')));see('adı',flat.includes(m.given.split(' ')[0]));const[,y,mo,da]=m.exp.match(/(..)(..)(..)/);see('bitiş tarihi',new RegExp(`${da}\\W{0,2}${mo}\\W{0,2}(20)?${y}`).test(printed))}
+   see('vize no',flat.includes((m?m.number:number).replace(/\s/g,'').toUpperCase()));
+   const h=bad?'UYUŞMAZLIK VAR: MRZ ile görüntü farklı':unsure?'Fark bulunmadı; bazı alanlar doğrulanamadı':'Okunan alanlar görüntüyle uyuşuyor';
+   bottom.className=bad?'xno':unsure?'':'xok';bottom.innerHTML=`<b>${h}</b>`+rows.map(([n,v])=>`<div class="mc-row ${n.startsWith('UYUŞ')?'bad':''}"><span>${escapeHtml(n)}</span><b>${escapeHtml(v)}</b></div>`).join('');
+   done(rows,!bad&&!unsure&&!/ÇALINTI LİSTESİNDE|YAPILAMADI/.test(head),`${head} • ${h}`,src)
+  }catch(x){bottom.className='xno';bottom.textContent='Görüntü okunamadı (internet gerekli): '+x.message}}}
+function visaScanner(){pop('<span class="saw-title">SAWVISA SCANNER (SCHENGEN VISA)</span>','<button class="btn saw-btn" id="vsC">📷 Vize MRZ oku (kamera)</button><label>veya MRZ satırları<textarea id="vsM" rows="3" spellcheck="false"></textarea></label><div id="vsR"></div>');
+ $x('vsC').onclick=()=>window.AndroidScanner?window.AndroidScanner.scan():$x('vsR').textContent='Kamera bağlantısı yok. MRZ’yi elle girin.';$x('vsM').oninput=()=>visaFill($x('vsM').value)}
+function visaFill(text){const R=$x('vsR'),m=mrzParse(text);R.innerHTML='';if(!m||!m.visa){R.textContent=m?'Bu bir vize MRZ’si değil.':'MRZ’nin iki satırı gerekli.';return}
+ const L=APP_DATA.alerts.stolenSerials,s=findSerial(m.number,L),h=m.bad.length?'MRZ kontrol hanesi hatalı':!L.length||!s?'Çalıntı kontrolü YAPILAMADI':s.hits.length?'⛔ ÇALINTI LİSTESİNDE':'Çalıntı listesinde eşleşme yok';
+ R.innerHTML=`<b class="${/yok/.test(h)?'xok':'xno'}">${h}</b>`;visaCompare(R,m,m.number,h,'SAWVISA SCANNER (SCHENGEN VISA)')}
+/* seri no aracı: kayıt ve görüntü karşılaştırma */
+const readMrz0=readMrz;readMrz=function(t){readMrz0(t);const R=$x('cR'),m=mrzParse(t);if($x('sN')&&R&&m&&m.visa)visaCompare(R,m,m.number,R.innerText.split('\n').pop(),'VİZE KONTROLÜ')};
+const serial0=serialTool;serialTool=function(){serial0();const go=$x('sB').onclick,run=()=>{go();const R=$x('sR'),n=$x('sN').value.trim();if(n&&!/olarak girin/.test(R.textContent))visaCompare(R,null,n,R.innerText.split('\n')[0],'VİZE KONTROLÜ')};$x('sB').onclick=run;$x('sN').onkeydown=e=>{if(e.key==='Enter')run()}};
+[...$x('homeTiles').children].find(b=>b.textContent.includes('Vize kontrolü')).onclick=()=>serialTool();
+window.onScanResult=t=>{if($x('vsM')){$x('vsM').value=t;visaFill(t)}else if($x('swM')){$x('swM').value=t;sawFill(t)}else readMrz(t)};
+$x('homeTiles').prepend(tile('🇪🇺','SAWVISA SCANNER (SCHENGEN VISA)','#065f46',visaScanner));
+$x('homeTiles').prepend([...$x('homeTiles').children].find(b=>b.textContent.includes('(PASSPORT)')));
 </script>
 </body>
 </html>
