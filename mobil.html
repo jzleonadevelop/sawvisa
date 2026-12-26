@@ -2975,8 +2975,10 @@ async function bpImage(file){const R=$x('bpR');R.className='';R.textContent='Bar
  try{await(zx||(zx=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=()=>{zx=null;no()};document.head.append(s)})));
   const u=URL.createObjectURL(file),r=await new ZXing.BrowserMultiFormatReader(new Map([[ZXing.DecodeHintType.TRY_HARDER,true]])).decodeFromImageUrl(u);URL.revokeObjectURL(u);bpCheck(r.getText())}
  catch(_){R.className='xno';R.textContent='Barkod okunamadı. Daha net bir görüntü seçin.'}}
-function boarding(){pop('🎫 Boarding Pass okuyucu',`${window.SawNative?.scanBoardingPass?'<button class="btn saw-btn" id="bpC">📷 Biniş kartını okut</button>':''}<label>Biniş kartı görüntüsü<input type="file" accept="image/*" id="bpF"></label><label>veya barkod okuyucu ile (Enter)<input id="bpT" autocomplete="off"></label><div id="bpR"></div>`);
- if($x('bpC'))$x('bpC').onclick=()=>window.SawNative.scanBoardingPass();$x('bpF').onchange=e=>{if(e.target.files[0])bpImage(e.target.files[0]);e.target.value=''};$x('bpT').onkeydown=e=>{if(e.key==='Enter'){bpCheck(e.target.value);e.target.value=''}}}
+function boarding(){pop('🎫 Boarding Pass okuyucu',`<button class="btn saw-btn" id="bpC">📷 Biniş kartını okut (Kamera)</button><input type="file" accept="image/*" capture="environment" id="bpCam" hidden><label>veya galeriden / dosyadan seç<input type="file" accept="image/*" id="bpF"></label><label>veya barkod okuyucu ile (Enter)<input id="bpT" autocomplete="off"></label><div id="bpR"></div>`);
+ const onFile=e=>{if(e.target.files[0])bpImage(e.target.files[0]);e.target.value=''};
+ $x('bpC').onclick=()=>window.SawNative?.scanBoardingPass?window.SawNative.scanBoardingPass():$x('bpCam').click();
+ $x('bpCam').onchange=onFile;$x('bpF').onchange=onFile;$x('bpT').onkeydown=e=>{if(e.key==='Enter'){bpCheck(e.target.value);e.target.value=''}}}
 function tile(icon,label,color,fn){const b=document.createElement('button');b.type='button';b.className='tile wide';b.style.setProperty('--c',color);b.innerHTML=`<i>${icon}</i><span>${label}</span>`;b.onclick=fn;return b}
 $x('homeTiles').prepend(tile('🎫','Boarding Pass okuyucu','#155e75',boarding));
 /* ===== v4 mobil: vize görüntü karşılaştırma ===== */
